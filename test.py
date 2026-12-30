@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     page.goto(Path('src/main/assets/index.html').resolve().as_uri())
     for i in range(3):
         page.click('#add')
-        page.get_by_text('Porotta',exact=True).last.click() if not i else page.locator('#chips button').first.click()
+        page.locator('#chips button').first.click()
         page.click('form .action')
     page.reload()
     assert '1 over' in page.inner_text('main')

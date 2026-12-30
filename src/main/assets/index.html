@@ -135,5 +135,11 @@ $('form').onsubmit=e=>{
 }
 $('#date').min='2000-01-01'
 $('#share').onclick=()=>Phone.share('Bitewise · '+nameOf(selected)+'\n'+logs(selected).length+' treats logged. Monthly goal: '+limit(selected)+' or fewer.')
+let lastMonth=month()
+document.addEventListener("visibilitychange",()=>{
+ if(document.hidden||lastMonth===month())return
+ if(selected===lastMonth){selected=month();year=+selected.slice(0,4);render()}
+ lastMonth=month()
+})
 render()
 </script></html>

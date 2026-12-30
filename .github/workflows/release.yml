@@ -38,3 +38,16 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk --target "$GITHUB_SHA" --generate-notes
+
+  journal-test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m venv /tmp/ui
+          source /tmp/ui/bin/activate
+          pip install playwright
+          python -m playwright install --with-deps chromium
+          python test.py
