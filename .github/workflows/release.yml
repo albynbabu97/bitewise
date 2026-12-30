@@ -41,8 +41,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          set -o pipefail
           fingerprint() {
-            "$signer" verify --print-certs "$1" | grep '^Signer #1 certificate SHA-256 digest:'
+            "$signer" verify --print-certs-pem "$1" | openssl x509 -noout -fingerprint -sha256
           }
           current=$(fingerprint Bitewise.apk)
           echo "$current"
@@ -55,7 +56,7 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --generate-notes
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --draft --generate-notes
 
   journal-test:
     runs-on: ubuntu-latest
