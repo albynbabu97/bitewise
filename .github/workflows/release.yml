@@ -38,7 +38,7 @@ jobs:
           aapt=$(dirname "$signer")/aapt
           "$aapt" dump permissions Bitewise.apk > permissions.txt
           cat permissions.txt
-          if grep -q REQUEST_INSTALL_PACKAGES permissions.txt; then exit 1; fi
+          grep -q 'android.permission.REQUEST_INSTALL_PACKAGES' permissions.txt
           sha256sum Bitewise.apk > Bitewise.apk.sha256
       - name: Verify release signing history
         env:
@@ -60,4 +60,4 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "Light, Dark and System in Settings. Light is the default. Content now scrolls behind the curved navigation bar without the extra strip."
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "In-app updates with progress, SHA-256, package and signing checks. Android asks for confirmation. Versions through 1.0.13 still require opening this APK once."

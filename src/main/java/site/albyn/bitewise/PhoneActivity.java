@@ -5,6 +5,11 @@ import android.content.*;
 
 import android.net.Uri;
 import android.os.Bundle;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.provider.Settings;
+import java.util.Arrays;
+import androidx.lifecycle.Lifecycle;
 
 
 import android.widget.Toast;
@@ -18,6 +23,13 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
     static volatile boolean busy;
     static volatile String status="Ready to check";
     static volatile long received,total;
+    @Override protected void onCreate(Bundle state){
+        super.onCreate(state);
+        if(!busy){
+            File[] stale=new File(getCacheDir(),"updates").listFiles();
+            if(stale!=null)for(File old:stale)old.delete();
+        }
+    }
     public void shareCard(android.graphics.Bitmap image){
         new Thread(()->{
         try {
@@ -81,8 +93,8 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
                     status=tag+" available";
                 runOnUiThread(()->{
                     if(!isDestroyed()&&!isFinishing())new AlertDialog.Builder(this)
-                        .setTitle("Bitewise "+tag).setMessage("Save the verified APK, then open it from Files. Keep Play Protect enabled and stop if Android blocks it.")
-                        .setPositiveButton("Choose location",(d,w)->choose(tag,size,digest))
+                        .setTitle("Bitewise "+tag).setMessage("Bitewise will verify the download and open Android’s installer. You’ll confirm the update there.")
+                        .setPositiveButton("Download and install",(d,w)->download(tag,code,size,digest))
                         .setNegativeButton("Later",null).show();
                 });
                 }
@@ -90,63 +102,115 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
             finally{busy=false;}
         }).start();
     }
-    private void choose(String tag,long size,String digest){
-        getPreferences(MODE_PRIVATE).edit().putString("tag",tag).putLong("size",size)
-            .putString("digest",digest).apply();
-        Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/vnd.android.package-archive")
-            .putExtra(Intent.EXTRA_TITLE,"Bitewise-"+tag+".apk");
-        try{startActivityForResult(save,42);}
-        catch(ActivityNotFoundException e){status="No system file picker available";}
+    private static final int ALLOW_SOURCE=601, INSTALL=602;
+    private static volatile File ready;
+    private static volatile boolean launchOnResume;
+    private static volatile boolean externalPrompt;
+
+    static void verifyArchive(PackageInfo installed,PackageInfo candidate,int expected){
+        if(candidate==null || !installed.packageName.equals(candidate.packageName)
+                || candidate.versionCode!=expected || expected<=installed.versionCode
+                || installed.signatures==null || installed.signatures.length==0
+                || !Arrays.equals(installed.signatures,candidate.signatures))
+            throw new SecurityException("Unexpected update identity");
     }
-    @Override protected void onActivityResult(int request,int result,Intent intent){
-        super.onActivityResult(request,result,intent);
-        if(request!=42)return;
-        if(result!=RESULT_OK||intent==null||intent.getData()==null){
-            status="Download cancelled";return;
+
+    static void copyVerified(InputStream input,OutputStream out,long size,String digest) throws Exception {
+        byte[] buf=new byte[32768];
+        java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+        long count=0;
+        int n;
+        while((n=input.read(buf))!=-1){
+            if(count+n>size)throw new SecurityException("Unexpected download size");
+            out.write(buf,0,n);
+            hash.update(buf,0,n);
+            count+=n;
+            received=count;
         }
-        Uri destination=intent.getData();
-        SharedPreferences prefs=getPreferences(MODE_PRIVATE);
-        String tag=prefs.getString("tag","");
-        long size=prefs.getLong("size",0);
-        String digest=prefs.getString("digest","");
+        status="Checking download integrity…";
+        StringBuilder actual=new StringBuilder("sha256:");
+        for(byte b:hash.digest())actual.append(String.format("%02x",b&255));
+        if(count!=size || !digest.equalsIgnoreCase(actual.toString()))
+            throw new SecurityException("Invalid update");
+    }
+
+    private void download(String tag,int code,long size,String digest){
+        if(busy)return;
         busy=true;
         received=0;total=size;status="Downloading "+tag;
         new Thread(()->{
-            File temp=null;
-            try(InputStream input=open("https://github.com/"+REPO+"/releases/download/"+tag+"/Bitewise.apk")){
-                temp=File.createTempFile("update-", ".tmp",getCacheDir());
-                try(OutputStream out=new FileOutputStream(temp)){
-                        byte[] buf=new byte[32768];
-                        int n;
-                        java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
-                        while((n=input.read(buf))!=-1){
-                            if(received+n>size)throw new SecurityException();
-                            out.write(buf,0,n);
-                            hash.update(buf,0,n);
-                            received+=n;
-                        }
-                        status="Checking download integrity…";
-                        StringBuilder actual=new StringBuilder("sha256:");
-                        for(byte b:hash.digest())actual.append(String.format("%02x",b&255));
-                        if(received!=size || !digest.equalsIgnoreCase(actual.toString()))
-                            throw new SecurityException();
+            File file=null;
+            try{
+                File dir=new File(getCacheDir(),"updates");
+                dir.mkdirs();
+                File[] stale=dir.listFiles();
+                if(stale!=null)for(File old:stale)old.delete();
+                file=File.createTempFile("Bitewise-", ".apk",dir);
+                try(InputStream in=open("https://github.com/"+REPO+"/releases/download/"+tag+"/Bitewise.apk");
+                    OutputStream out=new FileOutputStream(file)){
+                    copyVerified(in,out,size,digest);
                 }
-                status="Saving verified download…";
-                try(InputStream from=new FileInputStream(temp);
-                    OutputStream to=getContentResolver().openOutputStream(destination,"wt")){
-                    if(to==null)throw new IOException();
-                    byte[] buffer=new byte[32768];
-                    int n;
-                    while((n=from.read(buffer))!=-1)to.write(buffer,0,n);
-                }
-                status="Saved "+tag+". Open the APK in Files. Stop if Play Protect blocks it.";
+                status="Verifying Bitewise signature…";
+                PackageManager pm=getPackageManager();
+                verifyArchive(pm.getPackageInfo(getPackageName(),PackageManager.GET_SIGNATURES),
+                    pm.getPackageArchiveInfo(file.getAbsolutePath(),PackageManager.GET_SIGNATURES),code);
+                ready=file;
+                status="Verified. Waiting for Android…";
+                launchOnResume=true;
+                runOnUiThread(this::continueUpdate);
             }catch(Exception e){
-                status=e instanceof SecurityException?"Verification or file access failed. Do not open the file.":"Download failed. Delete the incomplete file and try again.";
-            }finally{
-                if(temp!=null)temp.delete();
-                busy=false;
+                if(file!=null)file.delete();
+                finishUpdate(e instanceof SecurityException?"Verification failed. Update stopped.":"Download failed. Please try again.");
             }
         }).start();
+    }
+
+    @Override protected void onPostResume(){
+        super.onPostResume();
+        getWindow().getDecorView().post(this::continueUpdate);
+    }
+
+    private void continueUpdate(){
+        if(!launchOnResume || externalPrompt || ready==null || isFinishing() || isDestroyed())return;
+        if(!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))return;
+        launchOnResume=false;
+        try{
+            if(!ready.isFile()){finishUpdate("Download expired. Check again.");return;}
+            externalPrompt=true;
+            if(!getPackageManager().canRequestPackageInstalls()){
+                status="Waiting for permission to install from Bitewise…";
+                startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:"+getPackageName())),ALLOW_SOURCE);
+                return;
+            }
+            Uri apk=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".cards",ready);
+            Intent intent=new Intent(Intent.ACTION_INSTALL_PACKAGE)
+                .setDataAndType(apk,"application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .putExtra(Intent.EXTRA_RETURN_RESULT,true);
+            status="Confirm the update in Android";
+            startActivityForResult(intent,INSTALL);
+        }catch(RuntimeException e){finishUpdate("Could not open Android’s installer.");}
+    }
+
+    private void finishUpdate(String message){
+        File file=ready;
+        ready=null;launchOnResume=false;externalPrompt=false;
+        if(file!=null)file.delete();
+        status=message;
+        busy=false;
+    }
+
+    @Override protected void onActivityResult(int request,int result,Intent intent){
+        super.onActivityResult(request,result,intent);
+        if(request==ALLOW_SOURCE){
+            externalPrompt=false;
+            if(ready!=null && getPackageManager().canRequestPackageInstalls()){
+                launchOnResume=true;
+                continueUpdate();
+            }else finishUpdate("Update cancelled. Check again when ready.");
+        }else if(request==INSTALL){
+            finishUpdate(result==RESULT_OK?"Update installed":"Installation cancelled or blocked.");
+        }
     }
 }
