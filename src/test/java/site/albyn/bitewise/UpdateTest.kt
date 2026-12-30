@@ -26,6 +26,17 @@ class UpdateTest {
         }
         assertThrows(SecurityException::class.java){PhoneActivity.verifyArchive(installed,pkg(12),12)}
     }
+    @Test fun readOnlyHandoff(){
+        val uri=android.net.Uri.parse("content://site.albyn.bitewise.cards/updates/Bitewise-456.apk")
+        val intent=PhoneActivity.openVerifiedApk(uri)
+        assertEquals(android.content.Intent.ACTION_VIEW,intent.action)
+        assertEquals(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,intent.flags)
+        assertEquals("application/vnd.android.package-archive",intent.type)
+        assertEquals(uri,intent.data)
+        for(bad in listOf("file:///tmp/app.apk","content://other/updates/test.apk","content://site.albyn.bitewise.cards/cards/test.apk")){
+            assertThrows(IllegalArgumentException::class.java){PhoneActivity.openVerifiedApk(android.net.Uri.parse(bad))}
+        }
+    }
     @Test fun transferChecks(){
         val bytes=ByteArray(72000){it.toByte()}
         val digest="sha256:"+MessageDigest.getInstance("SHA-256").digest(bytes).joinToString(""){"%02x".format(it)}

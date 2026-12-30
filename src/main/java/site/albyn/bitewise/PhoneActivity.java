@@ -27,7 +27,7 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
         super.onCreate(state);
         if(!busy){
             File[] stale=new File(getCacheDir(),"updates").listFiles();
-            if(stale!=null)for(File old:stale)old.delete();
+            if(stale!=null)for(File old:stale)if(old.lastModified()<System.currentTimeMillis()-86400000L)old.delete();
         }
     }
     public void shareCard(android.graphics.Bitmap image){
@@ -94,7 +94,7 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
                 runOnUiThread(()->{
                     if(!isDestroyed()&&!isFinishing())new AlertDialog.Builder(this)
                         .setTitle("Bitewise "+tag).setMessage("Bitewise will verify the download and open Android’s installer. You’ll confirm the update there.")
-                        .setPositiveButton("Download and install",(d,w)->download(tag,code,size,digest))
+                        .setPositiveButton("Download and install",(d,w)->beginUpdate(tag,code,size,digest))
                         .setNegativeButton("Later",null).show();
                 });
                 }
@@ -102,10 +102,46 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
             finally{busy=false;}
         }).start();
     }
-    private static final int ALLOW_SOURCE=601, INSTALL=602;
+    private static final int ALLOW_SOURCE=601;
+    private static class Release {
+        final String tag,digest;
+        final int code;
+        final long size;
+        Release(String tag,int code,long size,String digest){
+            this.tag=tag;this.code=code;this.size=size;this.digest=digest;
+        }
+    }
+    private static Release pending;
+    private void beginUpdate(String tag,int code,long size,String digest){
+        if(busy)return;
+        if(getPackageManager().canRequestPackageInstalls()){
+            download(tag,code,size,digest);
+            return;
+        }
+        pending=new Release(tag,code,size,digest);
+        busy=true;
+        status="Waiting for permission to install from Bitewise…";
+        try{
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:"+getPackageName())),ALLOW_SOURCE);
+        }catch(RuntimeException e){
+            pending=null;
+            finishUpdate("Android could not open installation settings.");
+        }
+    }
+
+    static Intent openVerifiedApk(Uri uri){
+        if(!"content".equals(uri.getScheme()) || !(BuildConfig.APPLICATION_ID+".cards").equals(uri.getAuthority())
+                || uri.getPathSegments().size()!=2 || !"updates".equals(uri.getPathSegments().get(0))
+                || !uri.getPathSegments().get(1).endsWith(".apk"))
+            throw new IllegalArgumentException("Expected a private update URI");
+        return new Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri,"application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    }
     private static volatile File ready;
     private static volatile boolean launchOnResume;
-    private static volatile boolean externalPrompt;
+
 
     static void verifyArchive(PackageInfo installed,PackageInfo candidate,int expected){
         if(candidate==null || !installed.packageName.equals(candidate.packageName)
@@ -144,7 +180,7 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
                 File dir=new File(getCacheDir(),"updates");
                 dir.mkdirs();
                 File[] stale=dir.listFiles();
-                if(stale!=null)for(File old:stale)old.delete();
+                if(stale!=null)for(File old:stale)if(old.lastModified()<System.currentTimeMillis()-86400000L)old.delete();
                 file=File.createTempFile("Bitewise-", ".apk",dir);
                 try(InputStream in=open("https://github.com/"+REPO+"/releases/download/"+tag+"/Bitewise.apk");
                     OutputStream out=new FileOutputStream(file)){
@@ -171,31 +207,26 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
     }
 
     private void continueUpdate(){
-        if(!launchOnResume || externalPrompt || ready==null || isFinishing() || isDestroyed())return;
+        if(!launchOnResume || ready==null || isFinishing() || isDestroyed())return;
         if(!getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))return;
         launchOnResume=false;
         try{
             if(!ready.isFile()){finishUpdate("Download expired. Check again.");return;}
-            externalPrompt=true;
             if(!getPackageManager().canRequestPackageInstalls()){
-                status="Waiting for permission to install from Bitewise…";
-                startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:"+getPackageName())),ALLOW_SOURCE);
+                finishUpdate("Installation permission was revoked. Update stopped.");
                 return;
             }
             Uri apk=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".cards",ready);
-            Intent intent=new Intent(Intent.ACTION_INSTALL_PACKAGE)
-                .setDataAndType(apk,"application/vnd.android.package-archive")
-                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                .putExtra(Intent.EXTRA_RETURN_RESULT,true);
-            status="Confirm the update in Android";
-            startActivityForResult(intent,INSTALL);
+            startActivity(openVerifiedApk(apk));
+            // ACTION_VIEW gives no installation result. Keep the file until Android has read it.
+            ready=null;
+            finishUpdate("Opened in Android. Confirm there unless Play Protect blocks it.");
         }catch(RuntimeException e){finishUpdate("Could not open Android’s installer.");}
     }
 
     private void finishUpdate(String message){
         File file=ready;
-        ready=null;launchOnResume=false;externalPrompt=false;
+        ready=null;launchOnResume=false;
         if(file!=null)file.delete();
         status=message;
         busy=false;
@@ -203,14 +234,12 @@ public abstract class PhoneActivity extends androidx.activity.ComponentActivity 
 
     @Override protected void onActivityResult(int request,int result,Intent intent){
         super.onActivityResult(request,result,intent);
-        if(request==ALLOW_SOURCE){
-            externalPrompt=false;
-            if(ready!=null && getPackageManager().canRequestPackageInstalls()){
-                launchOnResume=true;
-                continueUpdate();
-            }else finishUpdate("Update cancelled. Check again when ready.");
-        }else if(request==INSTALL){
-            finishUpdate(result==RESULT_OK?"Update installed":"Installation cancelled or blocked.");
-        }
+        if(request!=ALLOW_SOURCE)return;
+        Release release=pending;
+        pending=null;
+        if(release!=null && getPackageManager().canRequestPackageInstalls()){
+            busy=false;
+            download(release.tag,release.code,release.size,release.digest);
+        }else finishUpdate("Update cancelled. No download started.");
     }
 }
