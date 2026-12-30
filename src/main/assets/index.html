@@ -3,7 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
 <title>Bitewise</title>
 <style>
-*{box-sizing:border-box}body{--paper:#f6f6ee;--ink:#103d31;--card:white;--muted:#5c7066;margin:auto;max-width:560px;background:var(--paper);color:var(--ink);font:16px system-ui;padding:20px 18px 112px}
+*{box-sizing:border-box}body{--paper:#f6f6ee;--ink:#103d31;--card:white;--muted:#5c7066;margin:auto;max-width:560px;background:var(--paper);color:var(--ink);font:16px system-ui;padding:0}
 @media(prefers-color-scheme:dark){body{--paper:#0c1c18;--ink:#eff9e9;--card:#20352e;--muted:#adc3b5;color-scheme:dark}}
 header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
 header{font:bold 26px Georgia;letter-spacing:-1px;margin-bottom:23px}
@@ -18,8 +18,6 @@ h2{font:normal 26px Georgia;margin:25px 0 14px}
 .tile{padding:16px;background:var(--card);border-radius:22px;margin:10px 0}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .grid button{font-size:14px;padding:16px 4px}
-nav{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:min(92%,520px);background:var(--card);padding:7px;border-radius:26px;box-shadow:0 5px 26px #112e2520}
-nav button{flex:1;padding:10px 3px;font-size:14px}
 .active{background:#103d31;color:#c7f68c}
 dialog{width:min(94%,470px);border:none;background:var(--paper);color:inherit;border-radius:26px;padding:20px}
 dialog::backdrop{background:#061d18aa}
@@ -40,7 +38,6 @@ dialog .action{margin-top:0}
 #share{white-space:nowrap}
 header{flex-wrap:wrap}
 .tile p{min-width:0}
-nav{bottom:8px}
 #notice{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);border-radius:20px;padding:12px 20px;background:#103d31;color:white;white-space:nowrap}
 #notice:empty{display:none}
 #poster canvas{display:block;width:min(100%,42vh);height:auto;margin:12px auto;border-radius:18px}
@@ -56,19 +53,13 @@ nav{bottom:8px}
  .hero svg{animation:bob 3s ease-in-out infinite}
  @keyframes bob{50%{transform:translateY(-5px) rotate(3deg)}}
 }
-body{background:radial-gradient(ellipse at 95% 0%,#ffbc6c50,transparent 52%),linear-gradient(145deg,#75d4bb38,transparent 60%),var(--paper);background-attachment:fixed;padding-top:16px}
+body{background:radial-gradient(ellipse at 95% 0%,#ffbc6c50,transparent 52%),linear-gradient(145deg,#75d4bb38,transparent 60%),var(--paper);}
 header{font:inherit;letter-spacing:normal;flex-wrap:nowrap;gap:11px;margin:2px 0 21px}
 header strong{font-size:25px;letter-spacing:-1px;display:block;line-height:1.12}
 header small,.eyebrow{font-size:12px;font-weight:650}
 header div{flex:1}
 #share,.brand{background:var(--card);border-radius:50%;width:46px;height:46px;padding:11px}
 .brand{background:#103d31;padding:0;flex-shrink:0}
-nav{width:100%;max-width:560px;bottom:0;padding:0 5px 7px;border-radius:24px 24px 0 0;gap:0;z-index:3;box-shadow:0 -4px 24px #103d3110}
-nav button,nav button.active{background:none;color:var(--muted);font-size:12px;padding:0;min-height:65px}
-nav svg{display:block;width:44px;height:44px;margin:auto;padding:11px;border-radius:50%;transition:transform .24s,background .24s}
-nav button.active{color:var(--ink);font-weight:800}
-nav .active svg{background:#103d31;color:#c7f68c;transform:translateY(-12px) scale(1.14);box-shadow:0 5px 10px #14382e38}
-nav .active span{display:block;transform:translateY(-5px)}
 #notice{z-index:5;pointer-events:none}
 h2{font:750 21px system-ui;letter-spacing:-.6px}
 .pact{background:#103d31;color:white;padding:22px;border-radius:28px}
@@ -96,14 +87,26 @@ h2{font:750 21px system-ui;letter-spacing:-.6px}
 .medals small{display:block;margin-top:5px}
 .locked{filter:grayscale(1);opacity:.72}
 .still *{animation:none!important;transition:none!important}
-@media(prefers-reduced-motion:reduce){nav svg{transition:none}}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column}
+#feed{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:none;padding:16px 18px 14px;scroll-padding:12px}
+nav{flex:0 0 90px;position:relative;isolation:isolate;gap:0;padding:0 10px;touch-action:manipulation}
+#contour{position:absolute;inset:0;width:100%;height:100%;z-index:-1;filter:drop-shadow(0 -2px 4px #092b2426);overflow:visible}
+nav button,nav button.active{flex:1;min-width:0;position:relative;height:100%;color:#d2e5dc;background:none;padding:0;border-radius:0;font-size:12px}
+nav button svg{position:absolute;left:50%;top:43px;width:23px;height:23px;transform:translate(-50%,-50%);transition:top .22s ease,color .18s}
+nav button span{position:absolute;left:0;right:0;bottom:9px;line-height:17px}
+nav button.active{color:#cbfa92;font-weight:800}
+nav button.active svg{top:31px;color:#103d31;stroke-width:2.3}
+#notice{bottom:104px}
+@media(prefers-reduced-motion:reduce){nav button svg{transition:none}}
 </style>
+<div id="feed">
 <header>
 <svg class="brand" viewBox="0 0 48 48" aria-hidden="true"><path fill="#c7f68c" d="M24 16C4 7 9 43 24 37C39 43 44 7 24 16Z"/><path fill="#ffb58a" d="M24 14Q23 5 34 6Q32 14 24 14"/><path d="M18 26l4 4 8-9" fill="none" stroke="#103d31" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <div><small id="sub"></small><strong id="heading"></strong></div>
 <button id="share" aria-label="Share monthly card"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M8 11L16 6M8 13L16 18"/><circle cx="5" cy="12" r="3"/><circle cx="19" cy="5" r="3"/><circle cx="19" cy="19" r="3"/></svg></button>
 </header>
-<main></main>
+<main></main></div>
 <nav aria-label="Bitewise"></nav>
 <div id="notice" role="status"></div><dialog><form>
 <div class="row"><strong>Log a treat</strong><button type="button" onclick="modal.close()" aria-label="Close">×</button></div>
@@ -144,7 +147,7 @@ function notify(message){
  timer=setTimeout(()=>$('#notice').textContent='',2300)
 }
 function showMonth(k){
- selected=k;year=+k.slice(0,4);page=0;render();window.scrollTo(0,0)
+ selected=k;year=+k.slice(0,4);page=0;render();$('#feed').scrollTop=0
 }
 function shiftMonth(delta){
  const d=new Date(selected+'-01T12:00')
@@ -211,18 +214,44 @@ const paths={
 }
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[k]}"/></svg>`
 $('nav').innerHTML=['Month','Year','Badges','Settings'].map(k=>`<button>${icon(k)}<span>${k}</span></button>`).join('')
+const dock=$('nav')
+dock.insertAdjacentHTML('afterbegin','<svg id="contour" aria-hidden="true"><path fill="#0c352e"/><circle cy="31" r="21" fill="#cbfa92"/></svg>')
+let position=0,target=0,animation
+function drawDock(){
+ const w=dock.clientWidth,x=10+(w-20)*(position+.5)/4
+ const h=Math.min(43,x,w-x)
+ $('#contour path').setAttribute('d',`M0 24 H${x-h} C${x-h*.51} 24 ${x-18} 5 ${x} 5 S${x+h*.51} 24 ${x+h} 24 H${w} V90 H0Z`)
+ $('#contour circle').setAttribute('cx',x)
+}
+function moveDock(){
+ if(target===page)return
+ cancelAnimationFrame(animation)
+ const from=position,start=performance.now()
+ target=page
+ const instant=data.still||matchMedia('(prefers-reduced-motion:reduce)').matches
+ function frame(now){
+  const t=instant?1:Math.max(0,Math.min(1,(now-start)/255))
+  position=from+(target-from)*t*t*(3-2*t)
+  drawDock()
+  if(t<1)animation=requestAnimationFrame(frame)
+ }
+ frame(start)
+}
+drawDock()
+new ResizeObserver(drawDock).observe(dock)
 function render(){
  document.body.classList.toggle('still',!!data.still)
  $('#heading').textContent=['Bitewise','Year in review','My badges','Preferences'][page]
  $('#sub').textContent=page===0?new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'short'}):'Bitewise  /  '+['','Progress','Rewards','Personalize'][page]
 
+ moveDock()
  $('#share').hidden=page!==0
  $('#notice').textContent=''
 
  document.querySelectorAll('nav button').forEach((b,i)=>{
  b.setAttribute('aria-current',i===page?'page':'false')
  b.className=i===page?'active':''
- b.onclick=()=>{page=i;render();window.scrollTo(0,0)}
+ b.onclick=()=>{page=i;render();$('#feed').scrollTop=0}
  })
  const list=logs(selected),n=list.length,max=limit(selected)
  if(page===0){
@@ -322,7 +351,7 @@ $('form').onsubmit=e=>{
  if(editing)Object.assign(editing,entry)
  else data.logs.push(entry)
  selected=date.slice(0,7);year=+selected.slice(0,4);modal.close();save()
- window.scrollTo(0,0)
+ $('#feed').scrollTop=0
  notify(editing?'Meal updated':'Meal saved')
 }
 $('#date').min='2000-01-01'
@@ -338,7 +367,7 @@ function play(){
  <small>${next?'Next badge · '+next[2]+' in '+(next[0]-d)+' check-in'+(next[0]-d===1?'':'s'):'All badges collected!'}</small>
  ${selected===month()?'<button id="daily" class="action" '+(done?'disabled>✓ Checked in today':'>Check in today · +10 XP')+'</button>':''}`
  $('.hero').after(box)
- $('#shelf').onclick=()=>{page=2;render();window.scrollTo(0,0)}
+ $('#shelf').onclick=()=>{page=2;render();$('#feed').scrollTop=0}
  if($('#daily'))$('#daily').onclick=()=>{
   data.checkins ||= {}
   if(data.checkins[today()])return

@@ -28,6 +28,7 @@ public class Main extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
+        view.setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         android.widget.FrameLayout root = new android.widget.FrameLayout(this);
         boolean dark = (getResources().getConfiguration().uiMode & 48) == 32;
         int paper = android.graphics.Color.parseColor(dark ? "#0c1c18" : "#f6f6ee");

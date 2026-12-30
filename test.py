@@ -68,4 +68,22 @@ with sync_playwright() as pw:
     assert page.is_disabled('#update')
     assert '50%' in page.inner_text('#bytes')
     assert page.locator('#download').evaluate('p=>p.position') == 0.5
+    page.emulate_media(reduced_motion='reduce')
+    for width in [320,360,412,600]:
+        page.set_viewport_size({'width':width,'height':400})
+        for tab in page.locator('nav button').all():
+            tab.click()
+            assert page.evaluate('''()=>{
+                const active=document.querySelector('nav .active svg').getBoundingClientRect()
+                const dot=document.querySelector('#contour circle').getBoundingClientRect()
+                return Math.abs(active.x+active.width/2-dot.x-dot.width/2)<1
+            }''')
+            nav=page.locator('nav').bounding_box()
+            path=page.locator('#contour path').get_attribute('d')
+            feed=page.locator('#feed')
+            feed.evaluate('el=>el.scrollTop=el.scrollHeight')
+            assert feed.evaluate('el=>el.scrollTop')>0
+            assert page.evaluate('window.scrollY')==0
+            assert page.locator('nav').bounding_box()==nav
+            assert page.locator('#contour path').get_attribute('d')==path
     print('PASS')
