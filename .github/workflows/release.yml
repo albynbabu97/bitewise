@@ -65,4 +65,4 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "New Home, weekly check-ins, streaks, growing orchard and Buddy Mode. Share summary codes immediately or connect a trusted self-hosted server for automatic sync. Keep Play Protect enabled."
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "Optional Buddy Mode in Settings. Hide the Buddy tab and Home card and pause syncing without losing your pairing. Home stays clear until a buddy summary is available."

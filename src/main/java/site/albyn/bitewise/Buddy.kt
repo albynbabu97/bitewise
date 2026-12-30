@@ -73,13 +73,20 @@ private suspend fun call(host:String,route:String,body:JSONObject)=withContext(D
         JSONObject(result.toString())
     }finally{http.disconnect()}
 }
-class BuddyState(private val phone:Main){
+class BuddyState(private val phone:android.content.Context){
     private val prefs=phone.getSharedPreferences("buddy",0)
     var nickname by mutableStateOf(prefs.getString("name","").orEmpty())
     var host by mutableStateOf(prefs.getString("host","").orEmpty())
     var token by mutableStateOf(prefs.getString("token","").orEmpty())
     var invite by mutableStateOf(prefs.getString("invite","").orEmpty())
     var peer by mutableStateOf(runCatching{Snapshot.parse(prefs.getString("peer","").orEmpty())}.getOrNull())
+    var enabled by mutableStateOf(prefs.getBoolean("enabled",token.isNotBlank() || peer!=null))
+        private set
+    val showOnHome get()=enabled && peer!=null
+    fun toggle(value:Boolean){
+        enabled=value
+        prefs.edit().putBoolean("enabled",value).apply()
+    }
     var message by mutableStateOf("")
     var busy by mutableStateOf(false)
     fun rename(value:String){
@@ -95,7 +102,7 @@ class BuddyState(private val phone:Main){
     }
     fun reset(){
         token="";invite="";host="";peer=null
-        prefs.edit().clear().putString("name",nickname).apply()
+        prefs.edit().clear().putBoolean("enabled",enabled).putString("name",nickname).apply()
         message="Disconnected"
     }
     suspend fun connect(server:String,code:String){
@@ -110,19 +117,20 @@ class BuddyState(private val phone:Main){
         finally{busy=false}
     }
     suspend fun sync(snapshot:Snapshot,leave:Boolean=false){
-        if(busy||token.isBlank())return
+        if(!enabled||busy||token.isBlank())return
         busy=true
         try{
             val reply=call(host,if(leave)"leave" else "sync",snapshot.json().put("token",token))
             if(leave){reset();return}
-            if(token.isBlank())return
+            if(!enabled||token.isBlank())return
             if(reply.optBoolean("paired")){
                 invite=""
                 prefs.edit().remove("invite").apply()
                 reply.optJSONObject("peer")?.let{show(Snapshot.parse(it.toString()))}
                 message=if(peer==null)"Waiting for their first check-in summary" else "Connected"
             }else message="Waiting for your buddy"
-        }catch(e:NoSuchElementException){reset();message="Pairing expired or ended."}
+        }catch(e:CancellationException){throw e}
+        catch(e:NoSuchElementException){if(enabled){reset();message="Pairing expired or ended."}}
         catch(e:Exception){message="Server unavailable. Showing the last saved summary."}
         finally{busy=false}
     }

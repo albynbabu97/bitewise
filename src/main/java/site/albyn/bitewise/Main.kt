@@ -117,8 +117,10 @@ class Main:PhoneActivity(){
         Text(label,fontSize=23.sp)
     }
 }
-@Composable fun Dock(page:Int,still:Boolean,go:(Int)->Unit){
-    val pos by animateFloatAsState(page.toFloat(),if(still)snap() else tween(255),label="Curve")
+@Composable fun Dock(page:Int,still:Boolean,buddyEnabled:Boolean=true,go:(Int)->Unit){
+    val visible=if(buddyEnabled)listOf(0,1,2,3) else listOf(0,1,3)
+    val slot=visible.indexOf(page).coerceAtLeast(0)
+    val pos by animateFloatAsState((slot+.5f)/visible.size,if(still)snap() else tween(255),label="Curve")
     val paths=remember{listOf(
         "M3 10L12 3L21 10V21H15V14H9V21H3Z","M4 20V13M12 20V4M20 20V9",
         "M2 20Q2 13 9 13Q16 13 16 20M5 7A4 4 0 1 0 13 7A4 4 0 1 0 5 7M16 4Q22 7 16 10M18 14Q22 15 22 20",
@@ -126,7 +128,7 @@ class Main:PhoneActivity(){
     ).map{requireNotNull(androidx.core.graphics.PathParser.createPathFromPathData(it)).asComposePath()}}
     Box(Modifier.fillMaxWidth().height(90.dp)){
         Canvas(Modifier.matchParentSize()){
-            val x=10.dp.toPx()+(size.width-20.dp.toPx())*(pos+.5f)/4
+            val x=10.dp.toPx()+(size.width-20.dp.toPx())*pos
             val h=minOf(43.dp.toPx(),x,size.width-x)
             val y=24.dp.toPx();val top=5.dp.toPx();val r=18.dp.toPx()
             val w=size.width;val b=size.height
@@ -139,7 +141,8 @@ class Main:PhoneActivity(){
             drawCircle(lime,21.dp.toPx(),Offset(x,31.dp.toPx()))
         }
         Row(Modifier.fillMaxSize().padding(horizontal=10.dp)){
-            tabs.forEachIndexed{i,name->
+            visible.forEach{i->
+                val name=tabs[i]
                 val on=i==page
                 val y by animateDpAsState(if(on)19.dp else 31.dp,if(still)snap() else tween(220),label="Lift")
                 Box(Modifier.weight(1f).fillMaxHeight().semantics{selected=on}.clickable{go(i)}){
@@ -162,15 +165,16 @@ class Main:PhoneActivity(){
     val now=YearMonth.from(today)
     val buddy=remember{BuddyState(phone)}
     var orchard by rememberSaveable{mutableStateOf(false)}
-    LaunchedEffect(buddy.token,j.logs,j.checks,j.limits,buddy.nickname,today){
-        while(buddy.token.isNotEmpty()){
+    LaunchedEffect(buddy.enabled,buddy.token,j.logs,j.checks,j.limits,buddy.nickname,today){
+        while(buddy.enabled && buddy.token.isNotEmpty()){
             if(phone.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
                 buddy.sync(j.snapshot(buddy.nickname,today))
             }
             delay(30000)
         }
     }
-    var page by rememberSaveable{mutableIntStateOf(0)}
+    var selectedPage by rememberSaveable{mutableIntStateOf(0)}
+    val page=if(selectedPage==2 && !buddy.enabled)0 else selectedPage
     var month by rememberSaveable{mutableStateOf(now)}
     var year by rememberSaveable{mutableIntStateOf(month.year)}
     var editor by rememberSaveable{mutableStateOf<Int?>(null)}
@@ -181,7 +185,7 @@ class Main:PhoneActivity(){
     var party by remember{mutableStateOf(false)}
     val scroll=rememberScrollState()
     val scope=rememberCoroutineScope()
-    fun go(i:Int){orchard=false;page=i;scope.launch{scroll.scrollTo(0)}}
+    fun go(i:Int){orchard=false;selectedPage=i;scope.launch{scroll.scrollTo(0)}}
     fun show(m:YearMonth){month=m;year=m.year;go(0)}
     BackHandler(page!=0||month!=now){show(now)}
     LaunchedEffect(Unit){
@@ -229,7 +233,7 @@ class Main:PhoneActivity(){
                                 }
                             }
                         }
-                        if(month==now)BuddyCard(buddy){go(2)}
+                        if(month==now && buddy.showOnHome)BuddyCard(buddy){go(2)}
                         Orchard(j){go(1);orchard=true}
                         Line{
                             Heading("Meal journal")
@@ -265,14 +269,14 @@ class Main:PhoneActivity(){
                         else YearPage(j,year,now,{year=it},::show)
                     }
                     2->BuddyPage(buddy,j,today)
-                    else->{Profile(buddy);SettingsPage(j,year,phone,save)}
+                    else->{Profile(buddy);SettingsPage(j,year,phone,buddy,save)}
                 }
             }
             }
             // Let content scroll behind the curve instead of clipping at the top of a rectangular footer.
             Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
                 .background(Brush.verticalGradient(0f to paper.copy(alpha=0f), .26f to paper, 1f to paper))){
-                Dock(page,j.still,::go)
+                Dock(page,j.still,buddy.enabled,::go)
             }
         }
         if(party)Confetti{party=false}

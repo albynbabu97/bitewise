@@ -243,7 +243,7 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
         }
     }
 }
-@Composable fun SettingsPage(j:Journal,y:Int,phone:Main,save:(Journal)->Unit){
+@Composable fun SettingsPage(j:Journal,y:Int,phone:Main,buddy:BuddyState,save:(Journal)->Unit){
     val limit=j.limit(y)
     Tile(pine){
         Line{
@@ -263,6 +263,8 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
     Heading("Make it yours")
     Tile{
         ThemePicker(j.appearance){save(j.copy(appearance=it))}
+        HorizontalDivider()
+        Preference("♧","Buddy Mode",if(buddy.enabled)"Turn off to hide your buddy and pause sync" else "Show the Buddy tab and resume any saved pairing",buddy.enabled,buddy::toggle)
         HorizontalDivider()
         Preference("✧","Playful effects","Floating mascot and confetti",!j.still){save(j.copy(still=!it))}
         HorizontalDivider()

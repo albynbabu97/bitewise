@@ -10,6 +10,8 @@ Pushes affecting the app on main or manual workflow dispatch build and sign Bite
 Use Gradle 8.9, JDK 17 and Android SDK 35. Run `gradle assembleDebug` on a test device profile. Run `gradle testDebugUnitTest` for native UI, data migration and card tests. All screens are Jetpack Compose. DataStore holds the journal. On upgrade only, a temporary offline WebView reads the old localStorage key before the first native write. No web UI is displayed.
 
 ## Buddy mode
+Enable Settings → Make it yours → Buddy Mode to see the Buddy tab. It defaults off unless a pairing or summary already exists. Home shows a card only once a summary is available. Turning it off hides both surfaces and pauses future syncs without deleting your pairing or the last shared summary. To delete the server pairing, disconnect before turning it off.
+
 Set a nickname in Settings. Under Buddy, share the summary code privately. Your friend pastes it into Buddy and confirms the preview. Exchange new codes whenever you want to refresh the saved snapshot. Codes are self-reported, unauthenticated summaries. They include nickname, month, count, limit, streak, cumulative check-ins and a timestamp. Only the Android share sheet sends messages.
 
 ### Optional live pairing

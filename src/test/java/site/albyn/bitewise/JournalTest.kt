@@ -64,6 +64,35 @@ class JournalTest {
             assertEquals(it,Journal.decode(Journal(appearance=it).encode()).appearance)
         }
     }
+    @Test fun optionalBuddyMode(){
+        val context=org.robolectric.RuntimeEnvironment.getApplication()
+        val prefs=context.getSharedPreferences("buddy",0)
+        prefs.edit().clear().commit()
+        val buddy=BuddyState(context)
+        assertFalse(buddy.enabled)
+        buddy.toggle(true)
+        assertFalse(buddy.showOnHome)
+        val snapshot=Journal().snapshot("Friend",LocalDate.of(2027,1,1))
+        buddy.show(snapshot)
+        assertTrue(buddy.showOnHome)
+        buddy.toggle(false)
+        val restored=BuddyState(context)
+        assertFalse(restored.enabled)
+        assertFalse(restored.showOnHome)
+        assertEquals(snapshot,restored.peer)
+        compose.setContent{
+            var current by remember{mutableIntStateOf(0)}
+            Dock(current,true,restored.enabled){current=it}
+        }
+        compose.onNodeWithText("Buddy").assertDoesNotExist()
+        compose.onNodeWithText("Settings").performClick().assertIsSelected()
+        compose.runOnIdle{restored.toggle(true)}
+        compose.onNodeWithText("Settings").assertIsSelected()
+        compose.onNodeWithText("Buddy").performClick().assertIsSelected()
+        assertTrue(restored.showOnHome)
+        prefs.edit().remove("enabled").commit()
+        assertTrue(BuddyState(context).enabled)
+    }
     @Test fun navigation(){
         compose.setContent{
             var page by remember{mutableIntStateOf(0)}
