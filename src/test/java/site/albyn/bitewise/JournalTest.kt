@@ -1,6 +1,10 @@
 package site.albyn.bitewise
 
 import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import org.junit.*
@@ -86,11 +90,16 @@ class JournalTest {
         compose.setContent{
             var j by remember{mutableStateOf(Journal())}
             val date=LocalDate.of(2027,1,5)
-            Game(j,YearMonth.from(date),date,{}){d,on->j=j.withCheck(d,on,date)}
+            Column(Modifier.verticalScroll(rememberScrollState())){
+                Game(j,YearMonth.from(date),date,{}){d,on->j=j.withCheck(d,on,date)}
+            }
         }
         val add=compose.onNodeWithText("Check in today · +10 XP")
         val undo=compose.onNodeWithText("✓ Checked in today · Undo")
-        add.performClick()
+        compose.onNodeWithContentDescription("2027-01-06 weekly check-in").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("2027-01-04 weekly check-in").performScrollTo().performClick()
+        compose.onNodeWithText("Cancel").performClick()
+        add.performScrollTo().performClick()
         undo.performClick()
         compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Level 1 · 10 XP").assertExists()
@@ -98,11 +107,11 @@ class JournalTest {
         compose.onNodeWithText("Undo check-in").performClick()
         add.assertExists()
         compose.onNodeWithText("Level 1 · 0 XP").assertExists()
-        compose.onNodeWithText("Check-in calendar ▾").performClick()
+        compose.onNodeWithText("Check-in calendar ▾").performScrollTo().performClick()
         val past=compose.onNodeWithContentDescription("2027-01-04")
-        past.performClick()
+        past.performScrollTo().assertIsDisplayed().performClick()
         compose.onNodeWithText("Add check-in").performClick()
-        past.assertIsSelected().performClick()
+        past.assertIsSelected().performScrollTo().performClick()
         compose.onNodeWithText("Undo check-in").performClick()
         past.assertIsNotSelected()
         compose.onNodeWithContentDescription("2027-01-06").assertIsNotEnabled()
