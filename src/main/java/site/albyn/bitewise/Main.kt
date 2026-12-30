@@ -200,10 +200,14 @@ class Main:PhoneActivity(){
                     0->{
                         val entries=j.entries(month)
                         Hero(month,now,entries.size,j.limit(month.year),j.still,::show){preset="";editor=-1}
-                        Game(j,month==now,today,{go(2)}){
-                            if(today !in j.checks){
-                                val next=j.copy(checks=j.checks+today)
+                        Game(j,month,today,{go(2)}){date,checked->
+                            val next=j.withCheck(date,checked,LocalDate.now())
+                            if(next!=j){
                                 save(next)
+                                if(!checked){
+                                    party=false
+                                    phone.note("Check-in removed · −10 XP")
+                                }else{
                                 val badge=badges.find{it.first==next.days}
                                 phone.note(when{
                                     badge!=null->"${badge.second} unlocked!"
@@ -211,6 +215,7 @@ class Main:PhoneActivity(){
                                     else->"+10 XP · Checked in!"
                                 })
                                 party=!j.still && android.animation.ValueAnimator.areAnimatorsEnabled()
+                                }
                             }
                         }
                         Line{

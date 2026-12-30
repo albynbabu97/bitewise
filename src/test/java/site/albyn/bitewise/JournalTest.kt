@@ -54,14 +54,44 @@ class JournalTest {
         }
         tabs.forEach{compose.onNodeWithText(it).performClick().assertIsSelected()}
     }
-    @Test fun checkInOnlyOnce(){
+    @Test fun correctionPreservesMealsAndRecalculatesRewards(){
+        val today=LocalDate.of(2027,1,5)
+        val old=Journal.decode(sample)
+        val full=(1..4).fold(old){j,n->j.withCheck(today.minusDays(n.toLong()),true,today)}
+        assertEquals(2,full.level)
+        val corrected=full.withCheck(today.minusDays(1),false,today)
+        assertEquals(1,corrected.level)
+        assertEquals(4,corrected.days)
+        assertEquals(old.logs,corrected.logs)
+        assertEquals(old.limits,corrected.limits)
+        assertEquals(corrected,Journal.decode(corrected.encode()))
+        assertEquals(corrected,corrected.withCheck(today.plusDays(1),true,today))
+        assertEquals(corrected,corrected.withCheck(today.minusDays(1),false,today))
+        assertEquals(full,corrected.withCheck(today.minusDays(1),true,today))
+    }
+    @Test fun confirmAndCancelUndo(){
         compose.setContent{
             var j by remember{mutableStateOf(Journal())}
-            val date=LocalDate.of(2027,1,1)
-            Game(j,true,date,{}){j=j.copy(checks=j.checks+date)}
+            val date=LocalDate.of(2027,1,5)
+            Game(j,YearMonth.from(date),date,{}){d,on->j=j.withCheck(d,on,date)}
         }
-        compose.onNodeWithText("Check in today · +10 XP").performClick()
-        compose.onNodeWithText("✓ Checked in today").assertIsNotEnabled()
+        val add=compose.onNodeWithText("Check in today · +10 XP")
+        val undo=compose.onNodeWithText("✓ Checked in today · Undo")
+        add.performClick()
+        undo.performClick()
+        compose.onNodeWithText("Cancel").performClick()
         compose.onNodeWithText("Level 1 · 10 XP").assertExists()
+        undo.performClick()
+        compose.onNodeWithText("Undo check-in").performClick()
+        add.assertExists()
+        compose.onNodeWithText("Level 1 · 0 XP").assertExists()
+        compose.onNodeWithText("Check-in calendar ▾").performClick()
+        val past=compose.onNodeWithContentDescription("2027-01-04")
+        past.performClick()
+        compose.onNodeWithText("Add check-in").performClick()
+        past.assertIsSelected().performClick()
+        compose.onNodeWithText("Undo check-in").performClick()
+        past.assertIsNotSelected()
+        compose.onNodeWithContentDescription("2027-01-06").assertIsNotEnabled()
     }
 }

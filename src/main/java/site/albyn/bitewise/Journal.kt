@@ -28,6 +28,10 @@ data class Journal(
     val still:Boolean=false, val hideCost:Boolean=false,
     val appearance:Appearance=Appearance.LIGHT
 ){
+    fun withCheck(date:LocalDate,checked:Boolean,today:LocalDate):Journal {
+        if(date>today || date.year<2000 || (date in checks)==checked)return this
+        return copy(checks=if(checked)checks+date else checks-date)
+    }
     val days get()=checks.size
     val level get()=days/5+1
     fun limit(year:Int)=limits[year]?:2

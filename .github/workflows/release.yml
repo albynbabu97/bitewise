@@ -60,4 +60,4 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "In-app updates with progress, SHA-256, package and signing checks. Android asks for confirmation. Versions through 1.0.13 still require opening this APK once."
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "Undo today’s check-in or correct past dates in the Month tab’s check-in calendar. XP, levels and badges recalculate without changing meals."

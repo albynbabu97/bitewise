@@ -86,7 +86,10 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
         Action("＋ Log a treat",click=add)
     }
 }
-@Composable fun Game(j:Journal,current:Boolean,today:LocalDate,shelf:()->Unit,check:()->Unit){
+@Composable fun Game(j:Journal,month:YearMonth,today:LocalDate,shelf:()->Unit,check:(LocalDate,Boolean)->Unit){
+    var expanded by rememberSaveable{mutableStateOf(false)}
+    var pending by rememberSaveable{mutableStateOf<LocalDate?>(null)}
+    val current=month==YearMonth.from(today)
     val done=today in j.checks
     Tile{
         Line{
@@ -98,7 +101,64 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
         LinearProgressIndicator(progress={j.days%5/5f},modifier=Modifier.fillMaxWidth().height(8.dp),color=Color(0xff63b784),trackColor=paper)
         val next=badges.firstOrNull{it.first>j.days}
         Hint(if(next==null)"All badges collected!" else "Next badge · ${next.second.substringAfter(' ')} in ${next.first-j.days} check-in"+if(next.first-j.days==1)"" else "s")
-        if(current)Action(if(done)"✓ Checked in today" else "Check in today · +10 XP",!done,check)
+        if(current)Action(if(done)"✓ Checked in today · Undo" else "Check in today · +10 XP"){
+            if(done)pending=today else check(today,true)
+        }
+        TextButton({expanded=!expanded},Modifier.fillMaxWidth()){
+            Text(if(expanded)"Hide calendar ▴" else "Check-in calendar ▾")
+        }
+        if(expanded){
+            Bold(month.format(monthFormat))
+            val offset=month.atDay(1).dayOfWeek.value-1
+            Row(Modifier.fillMaxWidth()){
+                for(day in listOf("M","T","W","T","F","S","S")){
+                    Box(Modifier.weight(1f),contentAlignment=Alignment.Center){Hint(day)}
+                }
+            }
+            repeat((offset+month.lengthOfMonth()+6)/7){week->
+                Row(Modifier.fillMaxWidth()){
+                    repeat(7){col->
+                        val n=week*7+col-offset+1
+                        if(n !in 1..month.lengthOfMonth())Spacer(Modifier.weight(1f))
+                        else{
+                            val date=month.atDay(n)
+                            val marked=date in j.checks
+                            val outline=if(date==today)Modifier.border(2.dp,ink,CircleShape) else Modifier
+                            Box(Modifier.weight(1f).height(42.dp).semantics{
+                                contentDescription=date.toString()
+                                selected=marked
+                            }.clickable(enabled=date<=today){pending=date},contentAlignment=Alignment.Center){
+                                Box(Modifier.size(34.dp).then(outline).background(
+                                    if(marked)lime else Color.Transparent,CircleShape
+                                ),contentAlignment=Alignment.Center){
+                                    Text(n.toString(),fontSize=14.sp,color=when{
+                                        marked->pine
+                                        date>today->muted.copy(alpha=.4f)
+                                        else->ink
+                                    })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Hint("Green dates are checked in. Tap a date to correct it. Use the month arrows above for earlier months.")
+        }
+    }
+    pending?.let{date->
+        val removing=date in j.checks
+        val label=if(date==today)"today" else date.format(DateTimeFormatter.ofPattern("d MMM yyyy",Locale.ENGLISH))
+        AlertDialog(
+            onDismissRequest={pending=null},
+            title={Text(if(removing)"Undo check-in for $label?" else "Check in for $label?")},
+            text={Text((if(removing)"This removes 10 XP" else "This adds 10 XP")+
+                " and updates your level and badges. Your meals stay unchanged.")},
+            confirmButton={TextButton(onClick={
+                pending=null
+                check(date,!removing)
+            }){Text(if(removing)"Undo check-in" else "Add check-in")}},
+            dismissButton={TextButton(onClick={pending=null}){Text("Cancel")}}
+        )
     }
 }
 @Composable fun Confetti(finish:()->Unit){
