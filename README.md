@@ -7,4 +7,4 @@ With GitHub CLI authenticated as the owner, JDK 17 and OpenSSL installed, run `b
 Pushes affecting the app on main or manual workflow dispatch build and sign Bitewise.apk. Install from [Releases](https://github.com/albynbabu97/bitewise/releases/latest). Settings → Check for updates queries public GitHub releases, using v1.0.RUN_NUMBER. Choose a location and open the saved APK in Files. Bitewise verifies the download digest and no longer requests installer permission. An earlier update was blocked by Play Protect. Keep protection on and never override a block.
 
 ## Development
-Use Gradle 8.9, JDK 17 and Android SDK 35. Run `gradle assembleDebug` on a test device profile. For the UI smoke test install Python Playwright and Chromium with `python -m playwright install chromium`, then run `python test.py`.
+Use Gradle 8.9, JDK 17 and Android SDK 35. Run `gradle assembleDebug` on a test device profile. Run `gradle testDebugUnitTest` for native UI, data migration and card tests. All screens are Jetpack Compose. DataStore holds the journal. On upgrade only, a temporary offline WebView reads the old localStorage key before the first native write. No web UI is displayed.

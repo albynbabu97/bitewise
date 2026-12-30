@@ -9,7 +9,6 @@ permissions:
 concurrency: android-release
 jobs:
   build:
-    needs: journal-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,7 +19,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle assembleRelease
+      - run: gradle testDebugUnitTest assembleRelease --continue
       - uses: actions/upload-artifact@v4
         with:
           name: unsigned-build
@@ -61,17 +60,4 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "New header, raised tabs, badges and redesigned preferences. Updates save to Files. Direct installer permission removed. Play Protect blocked a previous update on a device. This build has not been cleared by Google. Keep protection enabled and do not override warnings."
-
-  journal-test:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          python -m venv /tmp/ui
-          source /tmp/ui/bin/activate
-          pip install playwright
-          python -m playwright install --with-deps chromium
-          python test.py
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "Native Kotlin and Jetpack Compose migration. Install over your existing copy to keep your journal. Do not uninstall first."
