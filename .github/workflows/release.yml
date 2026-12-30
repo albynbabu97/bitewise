@@ -9,6 +9,7 @@ permissions:
 concurrency: android-release
 jobs:
   build:
+    needs: journal-test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -35,6 +36,10 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$signer" sign --ks "$RUNNER_TEMP/app.jks" --ks-pass env:PASS --out Bitewise.apk build/outputs/apk/release/*unsigned.apk
           "$signer" verify Bitewise.apk
+          aapt=$(dirname "$signer")/aapt
+          "$aapt" dump permissions Bitewise.apk > permissions.txt
+          cat permissions.txt
+          if grep -q REQUEST_INSTALL_PACKAGES permissions.txt; then exit 1; fi
           sha256sum Bitewise.apk > Bitewise.apk.sha256
       - name: Verify release signing history
         env:
@@ -56,7 +61,7 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --draft --generate-notes
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "New header, raised tabs, badges and redesigned preferences. Updates save to Files. Direct installer permission removed. Play Protect blocked a previous update on a device. This build has not been cleared by Google. Keep protection enabled and do not override warnings."
 
   journal-test:
     runs-on: ubuntu-latest

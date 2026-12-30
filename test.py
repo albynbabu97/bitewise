@@ -22,6 +22,15 @@ with sync_playwright() as pw:
     page.get_by_text('Undo removal').click()
     page.get_by_text('Settings').click()
     page.click('#plus')
+    page.click('#motion')
+    page.click('#spending')
+    page.get_by_text('Month',exact=True).click()
+    assert page.locator('body.still').count()==1
+    assert '₹' not in page.inner_text('main')
+    assert page.locator('nav [aria-current=page]').inner_text()=='Month'
+    page.get_by_text('Settings').click()
+    page.click('#motion')
+    page.click('#spending')
     page.get_by_text('Year',exact=True).click()
     page.click('#prev')
     page.locator('.grid button').first.click()

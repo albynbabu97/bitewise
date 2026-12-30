@@ -2,10 +2,10 @@ package site.albyn.bitewise;
 
 import android.app.*;
 import android.content.*;
-import android.content.pm.*;
+
 import android.net.Uri;
 import android.os.Bundle;
-import android.provider.Settings;
+
 import android.webkit.*;
 import android.widget.Toast;
 import java.io.*;
@@ -140,8 +140,8 @@ public class Main extends Activity {
                     status=tag+" available";
                 runOnUiThread(()->{
                     if(!isDestroyed()&&!isFinishing())new AlertDialog.Builder(this)
-                        .setTitle("Bitewise "+tag).setMessage("Download and install this update?")
-                        .setPositiveButton("Update",(d,w)->install(tag,code,size,digest))
+                        .setTitle("Bitewise "+tag).setMessage("Save the verified APK, then open it from Files. Keep Play Protect enabled and stop if Android blocks it.")
+                        .setPositiveButton("Choose location",(d,w)->choose(tag,size,digest))
                         .setNegativeButton("Later",null).show();
                 });
                 }
@@ -149,25 +149,33 @@ public class Main extends Activity {
             finally{busy=false;}
         }).start();
     }
-    synchronized void install(String tag,int code,long size,String digest){
-        if(busy)return;
-        if(!getPackageManager().canRequestPackageInstalls()){
-            status="Installation permission required. Check again after returning.";
-            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));
-            return;
+    private void choose(String tag,long size,String digest){
+        getPreferences(MODE_PRIVATE).edit().putString("tag",tag).putLong("size",size)
+            .putString("digest",digest).apply();
+        Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/vnd.android.package-archive")
+            .putExtra(Intent.EXTRA_TITLE,"Bitewise-"+tag+".apk");
+        try{startActivityForResult(save,42);}
+        catch(ActivityNotFoundException e){status="No system file picker available";}
+    }
+    @Override protected void onActivityResult(int request,int result,Intent intent){
+        super.onActivityResult(request,result,intent);
+        if(request!=42)return;
+        if(result!=RESULT_OK||intent==null||intent.getData()==null){
+            status="Download cancelled";return;
         }
+        Uri destination=intent.getData();
+        SharedPreferences prefs=getPreferences(MODE_PRIVATE);
+        String tag=prefs.getString("tag","");
+        long size=prefs.getLong("size",0);
+        String digest=prefs.getString("digest","");
         busy=true;
-        received=0; total=size; status="Downloading "+tag;
+        received=0;total=size;status="Downloading "+tag;
         new Thread(()->{
-            PackageInstaller pi=getPackageManager().getPackageInstaller();
-            int id=-1;
+            File temp=null;
             try(InputStream input=open("https://github.com/"+REPO+"/releases/download/"+tag+"/Bitewise.apk")){
-                PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
-                params.setSize(size);
-                params.setAppPackageName(getPackageName());
-                id=pi.createSession(params);
-                try(PackageInstaller.Session session=pi.openSession(id)){
-                    try(OutputStream out=session.openWrite("base.apk",0,size)){
+                temp=File.createTempFile("update-", ".tmp",getCacheDir());
+                try(OutputStream out=new FileOutputStream(temp)){
                         byte[] buf=new byte[32768];
                         int n;
                         java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
@@ -182,16 +190,22 @@ public class Main extends Activity {
                         for(byte b:hash.digest())actual.append(String.format("%02x",b&255));
                         if(received!=size || !digest.equalsIgnoreCase(actual.toString()))
                             throw new SecurityException();
-                        session.fsync(out);
-                    }
-                    Intent result=new Intent(this,Result.class).setAction("site.albyn.UPDATE").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-                    status="Download verified. Waiting for Android…";
-                    session.commit(PendingIntent.getActivity(this,code,result,PendingIntent.FLAG_UPDATE_CURRENT|0x02000000).getIntentSender());
                 }
+                status="Saving verified download…";
+                try(InputStream from=new FileInputStream(temp);
+                    OutputStream to=getContentResolver().openOutputStream(destination,"wt")){
+                    if(to==null)throw new IOException();
+                    byte[] buffer=new byte[32768];
+                    int n;
+                    while((n=from.read(buffer))!=-1)to.write(buffer,0,n);
+                }
+                status="Saved "+tag+". Open the APK in Files. Stop if Play Protect blocks it.";
             }catch(Exception e){
-                status=e instanceof SecurityException?"Verification failed. Installation stopped.":"Download or installation failed. Try again.";
-                if(id>=0)try{pi.abandonSession(id);}catch(RuntimeException ignored){}
-            }finally{busy=false;}
+                status=e instanceof SecurityException?"Verification or file access failed. Do not open the file.":"Download failed. Delete the incomplete file and try again.";
+            }finally{
+                if(temp!=null)temp.delete();
+                busy=false;
+            }
         }).start();
     }
 }

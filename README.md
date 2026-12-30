@@ -4,7 +4,7 @@ Offline Android 8+ meal journal. Log one entry per occasion, even when over the 
 ## First release
 With GitHub CLI authenticated as the owner, JDK 17 and OpenSSL installed, run `bash setup.sh` from this checkout once. Keep ~/.bitewise-signing private and backed up. The script creates a unique PKCS12 key and sets BITEWISE_KEYSTORE (base64) and BITEWISE_PASSWORD as Actions secrets. If interrupted, reuse those files to finish setting the secrets manually and run Android release from Actions. Never commit signing material.
 
-Pushes affecting the app on main or manual workflow dispatch build and sign Bitewise.apk. Install from [Releases](https://github.com/albynbabu97/bitewise/releases/latest). Settings → Check for updates queries public GitHub releases, using v1.0.RUN_NUMBER. Allow installs from Bitewise if prompted and repeat the check. Android asks you to confirm installation.
+Pushes affecting the app on main or manual workflow dispatch build and sign Bitewise.apk. Install from [Releases](https://github.com/albynbabu97/bitewise/releases/latest). Settings → Check for updates queries public GitHub releases, using v1.0.RUN_NUMBER. Choose a location and open the saved APK in Files. Bitewise verifies the download digest and no longer requests installer permission. An earlier update was blocked by Play Protect. Keep protection on and never override a block.
 
 ## Development
 Use Gradle 8.9, JDK 17 and Android SDK 35. Run `gradle assembleDebug` on a test device profile. For the UI smoke test install Python Playwright and Chromium with `python -m playwright install chromium`, then run `python test.py`.
