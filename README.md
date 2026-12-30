@@ -1,5 +1,5 @@
 # Bitewise
-Offline Android 8+ meal journal. Log one entry per occasion, even when over the limit. The default is two per calendar month. Change the selected year's limit in Settings. Share a monthly count using Android's share sheet. Each phone keeps its own journal, with no server or account. Clearing storage or uninstalling removes it.
+Offline Android 8+ meal journal. Log one entry per occasion, even when over the limit. The default is two per calendar month. Change the selected year's limit in Settings. Preview and share a 1080×1350 PNG with monthly counts, level and XP. Each daily check-in earns 10 XP. Five check-ins advance a level. Each phone keeps its own journal, with no server or account. Clearing storage or uninstalling removes it.
 
 ## First release
 With GitHub CLI authenticated as the owner, JDK 17 and OpenSSL installed, run `bash setup.sh` from this checkout once. Keep ~/.bitewise-signing private and backed up. The script creates a unique PKCS12 key and sets BITEWISE_KEYSTORE (base64) and BITEWISE_PASSWORD as Actions secrets. If interrupted, reuse those files to finish setting the secrets manually and run Android release from Actions. Never commit signing material.

@@ -36,4 +36,21 @@ with sync_playwright() as pw:
         page.set_viewport_size({'width':width,'height':740})
         assert page.locator('.hero svg').bounding_box()['y'] + page.locator('.hero svg').bounding_box()['height'] <= page.locator('.track').bounding_box()['y']
         assert page.evaluate('document.documentElement.scrollWidth') == width
+    page.click('#daily')
+    page.reload()
+    assert page.is_disabled('#daily')
+    assert '10 XP' in page.inner_text('.game')
+    page.click('#shelf')
+    assert 'Earned' in page.inner_text('#badges')
+    page.evaluate('goBack()')
+    page.evaluate('window.Phone={shareCard:s=>window.image=s}')
+    page.click('#share')
+    images=set()
+    for option in page.locator('#styles button').all():
+        option.click()
+        page.click('#sendCard')
+        assert page.evaluate("window.image.startsWith('data:image/png;base64,') && window.image.length<4000000")
+        images.add(page.evaluate('window.image'))
+    assert len(images)==3
+    assert page.evaluate("document.querySelector('canvas').width===1080 && document.querySelector('canvas').height===1350")
     print('PASS')

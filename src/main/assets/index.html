@@ -43,6 +43,19 @@ header{flex-wrap:wrap}
 nav{bottom:8px}
 #notice{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);border-radius:20px;padding:12px 20px;background:#103d31;color:white;white-space:nowrap}
 #notice:empty{display:none}
+#poster canvas{display:block;width:min(100%,42vh);height:auto;margin:12px auto;border-radius:18px}
+#styles button{padding:7px;flex:1;font-size:14px}
+#poster .action,.game .action{margin-top:10px}
+#shelf{background:var(--paper);padding:6px;font-size:13px}
+.game .row,.award{flex-wrap:wrap}
+.game .action:disabled{opacity:1;background:var(--paper);color:var(--muted)}
+.meter{background:var(--paper);border-radius:10px;overflow:hidden;margin:10px 0;height:8px}
+.meter div{height:100%;background:#63b784}
+.award{padding:14px 0;border-bottom:1px solid #8883}
+@media(prefers-reduced-motion:no-preference){
+ .hero svg{animation:bob 3s ease-in-out infinite}
+ @keyframes bob{50%{transform:translateY(-5px) rotate(3deg)}}
+}
 </style>
 <header><span>◒ Bitewise</span><button id="share" style="font:600 14px system-ui">Share ↗</button></header>
 <main></main>
@@ -56,6 +69,18 @@ nav{bottom:8px}
 <label>Cost in ₹ (optional)<input type="number" id="cost" min="0" step=".01" max="999999"></label>
 <button class="action">Save meal</button>
 <button id="delete" type="button">Remove meal</button></form></dialog>
+<dialog id="collection">
+ <div class="row"><strong>Badge collection</strong><button onclick="$('#collection').close()" aria-label="Close badges">×</button></div>
+ <p class="hint">Review your journal once a day for 10 XP, even on days with no treats. Every 50 XP earns a level. Missed days never take points away.</p>
+ <div id="badges"></div>
+</dialog>
+<dialog id="poster">
+ <div class="row"><strong>Monthly card</strong><button onclick="$('#poster').close()" aria-label="Close card">×</button></div>
+ <canvas width="1080" height="1350" aria-label="Monthly progress preview"></canvas>
+ <div class="row" id="styles"><button>Forest</button><button>Peach</button><button>Twilight</button></div>
+ <p class="hint">Only the card is shared. Meal details and costs stay private.</p>
+ <button class="action" id="sendCard">Share image ↗</button>
+</dialog>
 <script>
 const $=s=>document.querySelector(s), main=$('main'),modal=$('dialog')
 const today=()=>new Date().toLocaleDateString('sv-SE')
@@ -87,7 +112,9 @@ function shiftMonth(delta){
  showMonth(key(d.getFullYear(),d.getMonth()+1))
 }
 window.goBack=()=>{
- if(modal.open){modal.close();return true}
+ const active=document.querySelector('dialog[open]')
+ if(active){active.close();return true}
+
  if(page||selected!==month()){showMonth(month());return true}
  return false
 }
@@ -102,7 +129,7 @@ function highlight(){
 function openMeal(x=null){
  editing=x
  $('form').reset()
- $('dialog strong').textContent=x?'Edit meal':'Log a treat'
+ $('form strong').textContent=x?'Edit meal':'Log a treat'
  $('#delete').hidden=!x
  $('#date').max=today()
  $('#date').value=x?x.date:selected===month()?today():selected+'-01'
@@ -136,7 +163,8 @@ function render(){
  <circle cx="98" cy="80" r="70" fill="#245343"/>
  <path d="M97 43Q61 17 40 57C17 103 67 145 91 134C117 145 150 113 146 88Q129 86 131 71Q105 68 119 43Z" fill="#c7f68c"/>
  <path d="M93 39Q90 5 130 6Q126 33 93 39" fill="#ffb58a"/>
- <path d="M65 85L82 101L112 69" stroke="#103d31" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+ <g fill="#103d31"><circle cx="71" cy="78" r="5"/><circle cx="108" cy="78" r="5"/><path d="M79 90Q90 93 101 90Q90 114 79 90"/></g>
+ <g fill="#ff997d"><circle cx="61" cy="89" r="6"/><circle cx="119" cy="89" r="6"/></g>
  <path d="M25 10L29 24L43 28L29 32L25 46L21 32L7 28L21 24Z" fill="#fff"/>
  </svg>
  </div>
@@ -145,6 +173,7 @@ function render(){
  <button class="action" id="add">＋ Log a treat</button></section>
  <div class="row"><h2>Meal journal</h2><small>₹${list.reduce((s,x)=>s+x.cost,0).toLocaleString('en-IN')} logged</small></div>`
  if(!n)main.innerHTML+='<div class="tile"><b>No treats logged yet</b><p class="hint">Choose a favourite to start. Add a drink or another dish to the same meal.</p><div id="quick"></div></div>'
+ play()
  $('#earlier').disabled=selected==='2000-01'
  $('#later').disabled=selected===month()
  $('#earlier').onclick=()=>shiftMonth(-1)
@@ -183,7 +212,7 @@ function render(){
  <small>Applies to all months in this year.</small></div>
  <h2>About Bitewise</h2><div class="tile"><p>Version ${window.Phone?Phone.version():'preview'}</p>
  <button class="action" id="update">Check for updates</button></div>
- <p class="hint">Your journal stays on this phone. Share progress sends only a monthly count through an app you choose. Uninstalling clears your data.</p>`
+ <p class="hint">Your journal stays on this phone. Share sends a monthly progress image with your level and XP through an app you choose. Uninstalling clears your data.</p>`
  for(const [id,d] of [['#minus',-1],['#plus',1]]){
  let next=limit(String(year))+d
  $(id).disabled=next<1||next>12
@@ -211,7 +240,80 @@ $('form').onsubmit=e=>{
  notify(editing?'Meal updated':'Meal saved')
 }
 $('#date').min='2000-01-01'
-$('#share').onclick=()=>Phone.share('Bitewise · '+nameOf(selected)+'\n'+logs(selected).length+' treats logged. Monthly goal: '+limit(selected)+' or fewer.')
+const badges=[[1,'🌱','First step'],[3,'🌿','Taking root'],[7,'🌻','In bloom'],[14,'🐝','Busy bee'],[30,'🍎','First harvest'],[60,'🌳','Deep roots'],[100,'🏆','Century'],[365,'👑','Orchard keeper']]
+const days=()=>Object.keys(data.checkins||{}).length
+const level=()=>1+Math.floor(days()/5)
+function play(){
+ const d=days(),done=data.checkins?.[today()],next=badges.find(b=>b[0]>d)
+ const box=document.createElement('section')
+ box.className='tile game'
+ box.innerHTML=`<div class="row"><b>Level ${level()} · ${d*10} XP</b><button id="shelf">🏅 ${badges.filter(b=>b[0]<=d).length}/8 badges ›</button></div>
+ <div class="meter"><div style="width:${d%5*20}%"></div></div>
+ <small>${next?'Next badge · '+next[2]+' in '+(next[0]-d)+' check-in'+(next[0]-d===1?'':'s'):'All badges collected!'}</small>
+ ${selected===month()?'<button id="daily" class="action" '+(done?'disabled>✓ Checked in today':'>Check in today · +10 XP')+'</button>':''}`
+ $('.hero').after(box)
+ $('#shelf').onclick=()=>{
+  $('#badges').innerHTML=badges.map(([count,icon,title])=>`<div class="row award"><span>${icon}  ${title}</span><small>${d>=count?'✓ Earned':d+' / '+count}</small></div>`).join('')
+  $('#collection').showModal()
+ }
+ if($('#daily'))$('#daily').onclick=()=>{
+  data.checkins ||= {}
+  if(data.checkins[today()])return
+  data.checkins[today()]=true
+  save()
+  const award=badges.find(b=>b[0]===days())
+  notify(award?award[1]+' '+award[2]+' unlocked!':days()%5===0?'Level '+level()+' reached!':'+10 XP · Checked in!')
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   for(let i=0;i<26;i++){
+    const bit=document.createElement('i')
+    bit.style.cssText='position:fixed;pointer-events:none;z-index:10;width:9px;height:15px;left:'+Math.random()*98+'%;top:-20px;background:'+['#c7f68c','#ff9965','#ac97ff','#ffcf54'][i%4]
+    document.body.append(bit)
+    bit.animate([{transform:'rotate(0)'},{transform:'translateY(110vh) rotate(600deg)'}],{duration:1250+Math.random()*850}).onfinish=()=>bit.remove()
+   }
+  }
+ }
+}
+function drawCard(style){
+ const canvas=$('#poster canvas'),ctx=canvas.getContext('2d')
+ const [bg,ink,accent,pop]=[['#103d31','#fff9e9','#c7f68c','#ffb58a'],['#ffcfad','#4c2336','#fff5c9','#ed705e'],['#302451','#fff5e0','#cfbbff','#ffba76']][style]
+ document.querySelectorAll('#styles button').forEach((b,i)=>b.classList.toggle('active',i===style))
+ const text=(s,x,y,font,c=ink,w=920)=>{ctx.fillStyle=c;ctx.font=font;ctx.fillText(s,x,y,w)}
+ const shape=(path,c)=>{ctx.fillStyle=c;ctx.fill(new Path2D(path))}
+ const circle=(x,y,r,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+ const star=(x,y,r)=>shape('M'+x+' '+(y-r)+'q0 '+r+' '+r+' '+r+'q-'+r+' 0 -'+r+' '+r+'q0 -'+r+' -'+r+' -'+r+'q'+r+' 0 '+r+' -'+r,ink)
+ ctx.fillStyle=bg;ctx.fillRect(0,0,1080,1350)
+ text('Bitewise',76,126,'bold 72px Georgia,serif')
+ ctx.textAlign='right'
+ text(nameOf(selected).toUpperCase(),1004,116,'bold 34px sans-serif')
+ ctx.textAlign='left'
+ ctx.fillStyle=ink+'50';ctx.fillRect(76,178,928,3)
+ circle(540,511,264,ink+'10')
+ circle(540,511,225,ink+'12')
+ ctx.save()
+ ctx.translate(540,526);ctx.rotate(-.13)
+ shape('M0 -127 C-204 -215 -265 48 -130 168 Q-79 211 0 183 Q79 211 130 168 C265 48 204 -215 0 -127',accent)
+ shape('M0 -143 Q2 -252 142 -232 Q122 -130 0 -143',pop)
+ for(const x of [-68,68]){circle(x,2,19,'#21352f');circle(x-5,-4,5,'white');circle(x*1.54,47,22,'#ff997d')}
+ shape('M-38 39 Q0 48 38 39 Q0 124 -38 39','#21352f')
+ ctx.restore()
+ star(205,380,46);star(847,600,52);star(821,323,23);star(245,688,22)
+ const n=logs(selected).length,l=limit(selected)
+ ctx.textAlign='center'
+ text(n+' of '+l,540,902,'bold 146px Georgia,serif',accent)
+ text('Treats logged  /  Monthly goal',540,974,'42px sans-serif')
+ const w=920/l
+ for(let i=0;i<l;i++){
+  ctx.fillStyle=i<n?pop:ink+'40'
+  ctx.fillRect(80+i*w,1036,w-8,22)
+ }
+ text('LEVEL '+level()+'    •    '+days()*10+' XP    •    '+Object.keys(data.checkins||{}).filter(k=>k.startsWith(selected)).length+' CHECK-INS THIS MONTH',540,1178,'bold 32px sans-serif')
+ text('Every bite is a choice.',540,1270,'italic 46px Georgia,serif',accent)
+ ctx.textAlign='left'
+}
+let theme=0
+document.querySelectorAll('#styles button').forEach((b,i)=>b.onclick=()=>drawCard(theme=i))
+$('#share').onclick=()=>{drawCard(theme);$('#poster').showModal()}
+$('#sendCard').onclick=()=>Phone.shareCard($('#poster canvas').toDataURL('image/png'))
 let lastMonth=month()
 document.addEventListener("visibilitychange",()=>{
  if(document.hidden||lastMonth===month())return

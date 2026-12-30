@@ -70,9 +70,27 @@ public class Main extends Activity {
         });
     }
     @JavascriptInterface public String version(){return BuildConfig.VERSION_NAME;}
-    @JavascriptInterface public void share(String summary){
-        runOnUiThread(()->startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND)
-            .setType("text/plain").putExtra(Intent.EXTRA_TEXT,summary),"Share check-in")));
+    @JavascriptInterface public void shareCard(String image){
+        try {
+            if(image.length()>4000000 || !image.startsWith("data:image/png;base64,"))throw new IOException();
+            File folder=new File(getCacheDir(),"cards");
+            folder.mkdirs();
+            File[] old=folder.listFiles();
+            if(old!=null)for(File f:old)
+                if(f.lastModified()<System.currentTimeMillis()-86400000L) f.delete();
+            File file=File.createTempFile("Bitewise-", ".png",folder);
+            try(FileOutputStream out=new FileOutputStream(file)){
+                out.write(android.util.Base64.decode(image.substring(22),android.util.Base64.DEFAULT));
+            }
+            Uri uri=androidx.core.content.FileProvider.getUriForFile(this,getPackageName()+".cards",file);
+            Intent send=new Intent(Intent.ACTION_SEND).setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri("Bitewise",uri));
+            runOnUiThread(()->{
+                try {startActivity(Intent.createChooser(send,"Share progress card"));}
+                catch(ActivityNotFoundException e){note("No image sharing app available");}
+            });
+        }catch(Exception e){note("Couldn't create the card. Please try again.");}
     }
     void note(String s){runOnUiThread(()->Toast.makeText(this,s,Toast.LENGTH_LONG).show());}
     InputStream open(String url) throws IOException {
