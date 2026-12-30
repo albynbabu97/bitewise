@@ -34,7 +34,7 @@ val paper @Composable get()=MaterialTheme.colorScheme.background
 val card @Composable get()=MaterialTheme.colorScheme.surface
 val ink @Composable get()=MaterialTheme.colorScheme.onSurface
 val muted @Composable get()=MaterialTheme.colorScheme.onSurfaceVariant
-val tabs=listOf("Month","Year","Badges","Settings")
+val tabs=listOf("Home","Insights","Buddy","Settings")
 val firstMonth=YearMonth.of(2000,1)
 
 class Main:PhoneActivity(){
@@ -121,7 +121,7 @@ class Main:PhoneActivity(){
     val pos by animateFloatAsState(page.toFloat(),if(still)snap() else tween(255),label="Curve")
     val paths=remember{listOf(
         "M3 10L12 3L21 10V21H15V14H9V21H3Z","M4 20V13M12 20V4M20 20V9",
-        "M7 3H17V9Q17 15 12 15Q7 15 7 9ZM7 5H2Q2 12 8 12M17 5H22Q22 12 16 12M12 15V21M7 21H17",
+        "M2 20Q2 13 9 13Q16 13 16 20M5 7A4 4 0 1 0 13 7A4 4 0 1 0 5 7M16 4Q22 7 16 10M18 14Q22 15 22 20",
         "M3 6H10M14 6H21M10 4V8H14V4ZM3 17H6M10 17H21M6 15V19H10V15Z"
     ).map{requireNotNull(androidx.core.graphics.PathParser.createPathFromPathData(it)).asComposePath()}}
     Box(Modifier.fillMaxWidth().height(90.dp)){
@@ -160,6 +160,16 @@ class Main:PhoneActivity(){
 @Composable fun Home(j:Journal,phone:Main,save:(Journal)->Unit){
     var today by remember{mutableStateOf(LocalDate.now())}
     val now=YearMonth.from(today)
+    val buddy=remember{BuddyState(phone)}
+    var orchard by rememberSaveable{mutableStateOf(false)}
+    LaunchedEffect(buddy.token,j.logs,j.checks,j.limits,buddy.nickname,today){
+        while(buddy.token.isNotEmpty()){
+            if(phone.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)){
+                buddy.sync(j.snapshot(buddy.nickname,today))
+            }
+            delay(30000)
+        }
+    }
     var page by rememberSaveable{mutableIntStateOf(0)}
     var month by rememberSaveable{mutableStateOf(now)}
     var year by rememberSaveable{mutableIntStateOf(month.year)}
@@ -171,7 +181,7 @@ class Main:PhoneActivity(){
     var party by remember{mutableStateOf(false)}
     val scroll=rememberScrollState()
     val scope=rememberCoroutineScope()
-    fun go(i:Int){page=i;scope.launch{scroll.scrollTo(0)}}
+    fun go(i:Int){orchard=false;page=i;scope.launch{scroll.scrollTo(0)}}
     fun show(m:YearMonth){month=m;year=m.year;go(0)}
     BackHandler(page!=0||month!=now){show(now)}
     LaunchedEffect(Unit){
@@ -195,12 +205,13 @@ class Main:PhoneActivity(){
             CompositionLocalProvider(LocalOverscrollConfiguration provides null){
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start=18.dp,end=18.dp,top=16.dp,bottom=102.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)){
-                Header(page,today){sharing=true}
+                Header(page,today,buddy.nickname){sharing=true}
                 when(page){
                     0->{
                         val entries=j.entries(month)
                         Hero(month,now,entries.size,j.limit(month.year),j.still,::show){preset="";editor=-1}
-                        Game(j,month,today,{go(2)}){date,checked->
+                        Stats(j,today,month)
+                        Game(j,month,today,{go(1);orchard=true}){date,checked->
                             val next=j.withCheck(date,checked,LocalDate.now())
                             if(next!=j){
                                 save(next)
@@ -218,6 +229,8 @@ class Main:PhoneActivity(){
                                 }
                             }
                         }
+                        if(month==now)BuddyCard(buddy){go(2)}
+                        Orchard(j){go(1);orchard=true}
                         Line{
                             Heading("Meal journal")
                             if(!j.hideCost)Hint("₹${money(entries.sumOf{it.value.cost})} logged")
@@ -244,9 +257,15 @@ class Main:PhoneActivity(){
                         }}
                         if(month!=now)TextButton(onClick={show(now)}){Text("Back to this month")}
                     }
-                    1->YearPage(j,year,now,{year=it},::show)
-                    2->Badges(j)
-                    else->SettingsPage(j,year,phone,save)
+                    1->{
+                        Chips(listOf("Year","Orchard & badges"),listOf(if(orchard)"Orchard & badges" else "Year")){
+                            orchard=it!="Year"
+                        }
+                        if(orchard){Orchard(j);Badges(j)}
+                        else YearPage(j,year,now,{year=it},::show)
+                    }
+                    2->BuddyPage(buddy,j,today)
+                    else->{Profile(buddy);SettingsPage(j,year,phone,save)}
                 }
             }
             }

@@ -8,3 +8,19 @@ Pushes affecting the app on main or manual workflow dispatch build and sign Bite
 
 ## Development
 Use Gradle 8.9, JDK 17 and Android SDK 35. Run `gradle assembleDebug` on a test device profile. Run `gradle testDebugUnitTest` for native UI, data migration and card tests. All screens are Jetpack Compose. DataStore holds the journal. On upgrade only, a temporary offline WebView reads the old localStorage key before the first native write. No web UI is displayed.
+
+## Buddy mode
+Set a nickname in Settings. Under Buddy, share the summary code privately. Your friend pastes it into Buddy and confirms the preview. Exchange new codes whenever you want to refresh the saved snapshot. Codes are self-reported, unauthenticated summaries. They include nickname, month, count, limit, streak, cumulative check-ins and a timestamp. Only the Android share sheet sends messages.
+
+### Optional live pairing
+On your homelab with Docker Compose and a current checkout, run
+
+```sh
+cd buddy
+sudo install -d -m 700 -o 1000 -g 1000 data
+docker compose up -d
+```
+
+The Node service listens on loopback port 8787. Configure a dedicated HTTPS hostname on your existing reverse proxy or a host-based Cloudflare Tunnel pointing to http://127.0.0.1:8787. Use a trusted server and restrict ingress to your users where possible. Anyone reaching the service can create an invite. Do not log request bodies. Data is visible to the server operator. Do not commit the data directory.
+
+Both phones enter the same HTTPS origin under Buddy → Automatic sync. One creates and privately shares an invite. The other pastes only the code and taps Join buddy. Invites expire after 24 hours and work once. Each phone sends its latest summary on changes and roughly every 30 seconds while open. No journal entries or spending are uploaded. Disconnect both removes the pair from the server. A disconnected phone may retain a snapshot until it syncs. Forget locally only clears this device. Inactive pairs expire after 90 days on the next request. Test with Node 24 via `cd buddy && node test.mjs`.

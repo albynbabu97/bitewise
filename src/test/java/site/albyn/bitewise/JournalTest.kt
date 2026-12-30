@@ -32,6 +32,19 @@ class JournalTest {
             assertEquals(1350,card.height)
         }
     }
+    @Test fun growthStreakAndSummary(){
+        val date=LocalDate.of(2027,1,2)
+        val j=Journal.decode(sample).copy(checks=setOf(date.minusDays(1),date.minusDays(2)))
+        assertEquals(2,j.streak(date))
+        assertEquals(0,j.streak(date.plusDays(1)))
+        assertEquals(listOf(0,1,1,2,3,4,5),listOf(0,1,6,7,30,100,365).map{stage(it)})
+        val summary=j.snapshot("Test",date)
+        assertEquals(summary,Snapshot.parse(summary.code()))
+        assertFalse(summary.code().contains("Porotta"))
+        assertFalse(summary.code().contains("135.5"))
+        assertEquals(0,summary.used)
+        assertEquals(3,summary.limit)
+    }
     @Test fun appearance(){
         assertEquals(Appearance.LIGHT,Journal.decode(sample).appearance)
         assertFalse(Appearance.LIGHT.dark(true))

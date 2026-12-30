@@ -1,0 +1,15 @@
+services:
+  buddy:
+    image: node:24-alpine
+    restart: unless-stopped
+    command: node /app/server.mjs
+    user: node
+    volumes:
+      - ./server.mjs:/app/server.mjs:ro
+      - ./data:/data
+    ports:
+      - "127.0.0.1:8787:8080"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    cap_drop: [ALL]

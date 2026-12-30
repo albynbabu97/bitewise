@@ -19,6 +19,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node test.mjs
+        working-directory: buddy
       - run: gradle testDebugUnitTest assembleRelease --continue
       - uses: actions/upload-artifact@v4
         with:
@@ -60,4 +65,4 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "Check installation permission before downloading. Open the verified APK through Android with temporary read access. Play Protect flagged earlier builds on a device. Do not override warnings."
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "New Home, weekly check-ins, streaks, growing orchard and Buddy Mode. Share summary codes immediately or connect a trusted self-hosted server for automatic sync. Keep Play Protect enabled."

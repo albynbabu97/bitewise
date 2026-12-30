@@ -37,7 +37,7 @@ import java.text.NumberFormat
 
 fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
 
-@Composable fun Header(page:Int,date:LocalDate,share:()->Unit){
+@Composable fun Header(page:Int,date:LocalDate,nickname:String,share:()->Unit){
     Row(Modifier.fillMaxWidth().padding(bottom=9.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(11.dp)){
         Canvas(Modifier.size(46.dp).background(pine,CircleShape)){
             scale(size.width/48f,pivot=Offset.Zero){
@@ -49,9 +49,9 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
         }
         Column(Modifier.weight(1f)){
             Text(if(page==0)date.format(DateTimeFormatter.ofPattern("EEEE, d MMM",Locale.ENGLISH))
-                else "Bitewise  /  "+listOf("","Progress","Rewards","Personalize")[page],fontSize=12.sp,color=muted,fontWeight=FontWeight.SemiBold)
-            Text(listOf("Bitewise","Year in review","My badges","Preferences")[page],fontSize=25.sp,
-                fontWeight=FontWeight.Bold,letterSpacing=(-1).sp)
+                else "Bitewise  /  "+listOf("","Progress","Together","Personalize")[page],fontSize=12.sp,color=muted,fontWeight=FontWeight.SemiBold)
+            Text(listOf(if(nickname.isBlank())"Bitewise" else "Hey, $nickname!","Insights","Buddy","Preferences")[page],fontSize=25.sp,
+                fontWeight=FontWeight.Bold,letterSpacing=(-1).sp,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         if(page==0)IconButton(share,Modifier.background(card,CircleShape)){Icon(Icons.Default.Share,"Share monthly card")}
     }
@@ -101,6 +101,7 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
         LinearProgressIndicator(progress={j.days%5/5f},modifier=Modifier.fillMaxWidth().height(8.dp),color=Color(0xff63b784),trackColor=paper)
         val next=badges.firstOrNull{it.first>j.days}
         Hint(if(next==null)"All badges collected!" else "Next badge · ${next.second.substringAfter(' ')} in ${next.first-j.days} check-in"+if(next.first-j.days==1)"" else "s")
+        if(current)Week(j,today){pending=it}
         if(current)Action(if(done)"✓ Checked in today · Undo" else "Check in today · +10 XP"){
             if(done)pending=today else check(today,true)
         }
