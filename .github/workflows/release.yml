@@ -35,9 +35,27 @@ jobs:
           signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
           "$signer" sign --ks "$RUNNER_TEMP/app.jks" --ks-pass env:PASS --out Bitewise.apk build/outputs/apk/release/*unsigned.apk
           "$signer" verify Bitewise.apk
+          sha256sum Bitewise.apk > Bitewise.apk.sha256
+      - name: Verify release signing history
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          fingerprint() {
+            "$signer" verify --print-certs "$1" | grep '^Signer #1 certificate SHA-256 digest:'
+          }
+          current=$(fingerprint Bitewise.apk)
+          echo "$current"
+          for tag in v1.0.6 v1.0.7; do
+            gh release download "$tag" --pattern Bitewise.apk --dir "$tag"
+            sha256sum "$tag/Bitewise.apk"
+            prior=$(fingerprint "$tag/Bitewise.apk")
+            echo "$tag $prior"
+            test "$prior" = "$current"
+          done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk --target "$GITHUB_SHA" --generate-notes
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --generate-notes
 
   journal-test:
     runs-on: ubuntu-latest

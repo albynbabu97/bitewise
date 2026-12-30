@@ -15,7 +15,15 @@ import org.json.*;
 public class Main extends Activity {
     static final String REPO = "albynbabu97/bitewise";
     WebView view;
-    volatile boolean busy;
+    static volatile boolean busy;
+    static volatile String status="Ready to check";
+    static volatile long received,total;
+    @JavascriptInterface public String updateState(){
+        try {
+            return new JSONObject().put("busy",busy).put("message",status)
+                .put("received",received).put("total",total).toString();
+        }catch(JSONException e){return "{}";}
+    }
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -103,56 +111,86 @@ public class Main extends Activity {
     @JavascriptInterface public synchronized void check(){
         if(busy){note("Already working on an update");return;}
         busy=true;
-        note("Checking GitHub Releases…");
+        received=total=0; status="Checking GitHub Releases…";
         new Thread(()->{
             try(BufferedReader in=new BufferedReader(new InputStreamReader(
                     open("https://api.github.com/repos/"+REPO+"/releases/latest")))){
                 StringBuilder json=new StringBuilder();
                 String line;
                 while((line=in.readLine())!=null)json.append(line);
-                String tag=new JSONObject(json.toString()).getString("tag_name");
+                JSONObject release=new JSONObject(json.toString());
+                String tag=release.getString("tag_name");
                 if(!tag.matches("v1[.]0[.][0-9]+"))throw new IOException();
                 int code=Integer.parseInt(tag.substring(5));
-                if(code<=BuildConfig.VERSION_CODE)note("You're up to date");
-                else runOnUiThread(()->{
+                if(code<=BuildConfig.VERSION_CODE)status="You're up to date";
+                else {
+                    JSONArray assets=release.getJSONArray("assets");
+                    JSONObject apk=null;
+                    for(int i=0;i<assets.length();i++){
+                        JSONObject a=assets.getJSONObject(i);
+                        if("Bitewise.apk".equals(a.getString("name"))) apk=a;
+                    }
+                    if(apk==null)throw new IOException();
+                    long size=apk.getLong("size");
+                    String digest=apk.optString("digest","");
+                    if(size<=0 || !digest.matches("sha256:[0-9a-fA-F]{64}")){
+                        status="Missing release verification data. Download stopped.";
+                        return;
+                    }
+                    status=tag+" available";
+                runOnUiThread(()->{
                     if(!isDestroyed()&&!isFinishing())new AlertDialog.Builder(this)
                         .setTitle("Bitewise "+tag).setMessage("Download and install this update?")
-                        .setPositiveButton("Update",(d,w)->install(tag,code))
+                        .setPositiveButton("Update",(d,w)->install(tag,code,size,digest))
                         .setNegativeButton("Later",null).show();
                 });
-            }catch(Exception e){note("Could not find a release. Check your connection and try again.");}
+                }
+            }catch(Exception e){status="Could not check GitHub Releases. Try again later.";}
             finally{busy=false;}
         }).start();
     }
-    synchronized void install(String tag,int code){
+    synchronized void install(String tag,int code,long size,String digest){
         if(busy)return;
         if(!getPackageManager().canRequestPackageInstalls()){
-            note("Allow installs from Bitewise, then check again");
+            status="Installation permission required. Check again after returning.";
             startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));
             return;
         }
         busy=true;
-        note("Downloading update…");
+        received=0; total=size; status="Downloading "+tag;
         new Thread(()->{
             PackageInstaller pi=getPackageManager().getPackageInstaller();
             int id=-1;
             try(InputStream input=open("https://github.com/"+REPO+"/releases/download/"+tag+"/Bitewise.apk")){
                 PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setSize(size);
                 params.setAppPackageName(getPackageName());
                 id=pi.createSession(params);
                 try(PackageInstaller.Session session=pi.openSession(id)){
-                    try(OutputStream out=session.openWrite("base.apk",0,-1)){
+                    try(OutputStream out=session.openWrite("base.apk",0,size)){
                         byte[] buf=new byte[32768];
                         int n;
-                        while((n=input.read(buf))!=-1)out.write(buf,0,n);
+                        java.security.MessageDigest hash=java.security.MessageDigest.getInstance("SHA-256");
+                        while((n=input.read(buf))!=-1){
+                            if(received+n>size)throw new SecurityException();
+                            out.write(buf,0,n);
+                            hash.update(buf,0,n);
+                            received+=n;
+                        }
+                        status="Checking download integrity…";
+                        StringBuilder actual=new StringBuilder("sha256:");
+                        for(byte b:hash.digest())actual.append(String.format("%02x",b&255));
+                        if(received!=size || !digest.equalsIgnoreCase(actual.toString()))
+                            throw new SecurityException();
                         session.fsync(out);
                     }
                     Intent result=new Intent(this,Result.class).setAction("site.albyn.UPDATE").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                    status="Download verified. Waiting for Android…";
                     session.commit(PendingIntent.getActivity(this,code,result,PendingIntent.FLAG_UPDATE_CURRENT|0x02000000).getIntentSender());
                 }
             }catch(Exception e){
-                if(id>=0)pi.abandonSession(id);
-                note("Update failed. Please try again.");
+                status=e instanceof SecurityException?"Verification failed. Installation stopped.":"Download or installation failed. Try again.";
+                if(id>=0)try{pi.abandonSession(id);}catch(RuntimeException ignored){}
             }finally{busy=false;}
         }).start();
     }

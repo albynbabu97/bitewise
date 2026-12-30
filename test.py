@@ -53,4 +53,10 @@ with sync_playwright() as pw:
         images.add(page.evaluate('window.image'))
     assert len(images)==3
     assert page.evaluate("document.querySelector('canvas').width===1080 && document.querySelector('canvas').height===1350")
+    page.evaluate('goBack()')
+    page.evaluate('window.Phone={version:()=>"test",updateState:()=>JSON.stringify({message:"Downloading",busy:true,total:2048,received:1024})}')
+    page.get_by_text('Settings').click()
+    assert page.is_disabled('#update')
+    assert '50%' in page.inner_text('#bytes')
+    assert page.locator('#download').evaluate('p=>p.position') == 0.5
     print('PASS')
