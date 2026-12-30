@@ -20,12 +20,38 @@ public class Main extends Activity {
     public void onCreate(Bundle state) {
         super.onCreate(state);
         view = new WebView(this);
-        setContentView(view);
-        view.setOnApplyWindowInsetsListener((v,i)->{
-            v.setPadding(i.getSystemWindowInsetLeft(),i.getSystemWindowInsetTop(),
-                         i.getSystemWindowInsetRight(),i.getSystemWindowInsetBottom());
-            return i;
-        });
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        boolean dark = (getResources().getConfiguration().uiMode & 48) == 32;
+        int paper = android.graphics.Color.parseColor(dark ? "#0c1c18" : "#f6f6ee");
+        root.setBackgroundColor(paper);
+        view.setBackgroundColor(paper);
+        root.addView(view);
+        setContentView(root);
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);
+            int light = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                      | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            getWindow().getInsetsController().setSystemBarsAppearance(dark ? 0 : light, light);
+            root.setOnApplyWindowInsetsListener((v, insets) -> {
+                android.graphics.Insets bars = insets.getInsets(
+                    android.view.WindowInsets.Type.systemBars()
+                    | android.view.WindowInsets.Type.displayCutout()
+                    | android.view.WindowInsets.Type.ime());
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                return android.view.WindowInsets.CONSUMED;
+            });
+            root.requestApplyInsets();
+        } else {
+            getWindow().setStatusBarColor(paper);
+            getWindow().setNavigationBarColor(paper);
+            getWindow().getDecorView().setSystemUiVisibility(dark ? 0 :
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR |
+                android.view.View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::navigateBack);
+        }
         view.getSettings().setJavaScriptEnabled(true);
         view.getSettings().setDomStorageEnabled(true);
         view.getSettings().setAllowFileAccess(false);
@@ -36,6 +62,12 @@ public class Main extends Activity {
         });
         view.addJavascriptInterface(this,"Phone");
         view.loadUrl("file:///android_asset/index.html");
+    }
+    @Override public void onBackPressed(){ navigateBack(); }
+    private void navigateBack(){
+        view.evaluateJavascript("window.goBack && window.goBack()", handled -> {
+            if (!"true".equals(handled)) finish();
+        });
     }
     @JavascriptInterface public String version(){return BuildConfig.VERSION_NAME;}
     @JavascriptInterface public void share(String summary){

@@ -29,11 +29,25 @@ p{line-height:1.5;overflow-wrap:anywhere}
 .track{display:flex;gap:6px;margin:18px 0 9px}
 .track i{height:7px;flex:1;border-radius:12px;background:#c7f68c}
 .track .used{background:#ffb58a}
+.hero svg{position:static;width:42%;max-width:144px}
+.switch button{background:#ffffff14;color:white;width:46px;font-size:22px;padding:0}
+.switch b{font-size:16px;text-align:center}
+.track{margin-top:10px}
+#chips .chosen{background:#103d31;color:#c7f68c}
+dialog{max-height:90dvh;overflow:auto}
+dialog .action{margin-top:0}
+#delete{margin-top:12px;width:100%;color:#a02e17;background:#ffe3dc}
+#share{white-space:nowrap}
+header{flex-wrap:wrap}
+.tile p{min-width:0}
+nav{bottom:8px}
+#notice{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);border-radius:20px;padding:12px 20px;background:#103d31;color:white;white-space:nowrap}
+#notice:empty{display:none}
 </style>
-<header><span>◒ Bitewise</span><button id="share" style="font:600 14px system-ui">Share progress ↗</button></header>
+<header><span>◒ Bitewise</span><button id="share" style="font:600 14px system-ui">Share ↗</button></header>
 <main></main>
 <nav><button>Month</button><button>Year</button><button>Settings</button></nav>
-<dialog><form>
+<div id="notice" role="status"></div><dialog><form>
 <div class="row"><strong>Log a treat</strong><button type="button" onclick="modal.close()" aria-label="Close">×</button></div>
 <p class="hint">One occasion counts once, even with a drink.</p>
 <div id="chips"></div>
@@ -41,7 +55,7 @@ p{line-height:1.5;overflow-wrap:anywhere}
 <label>Date<input type="date" required id="date"></label>
 <label>Cost in ₹ (optional)<input type="number" id="cost" min="0" step=".01" max="999999"></label>
 <button class="action">Save meal</button>
-</form></dialog>
+<button id="delete" type="button">Remove meal</button></form></dialog>
 <script>
 const $=s=>document.querySelector(s), main=$('main'),modal=$('dialog')
 const today=()=>new Date().toLocaleDateString('sv-SE')
@@ -58,7 +72,57 @@ function button(text,fn,parent){
  b.textContent=text;b.type='button';b.onclick=fn;parent.append(b)
  return b
 }
+let editing=null,timer
+function notify(message){
+ clearTimeout(timer)
+ $('#notice').textContent=message
+ timer=setTimeout(()=>$('#notice').textContent='',2300)
+}
+function showMonth(k){
+ selected=k;year=+k.slice(0,4);page=0;render();window.scrollTo(0,0)
+}
+function shiftMonth(delta){
+ const d=new Date(selected+'-01T12:00')
+ d.setMonth(d.getMonth()+delta)
+ showMonth(key(d.getFullYear(),d.getMonth()+1))
+}
+window.goBack=()=>{
+ if(modal.open){modal.close();return true}
+ if(page||selected!==month()){showMonth(month());return true}
+ return false
+}
+function highlight(){
+ const foods=$('#meal').value.split(',').map(f=>f.trim())
+ for(const b of document.querySelectorAll('#chips button')){
+  const chosen=foods.includes(b.textContent)
+  b.classList.toggle('chosen',chosen)
+  b.setAttribute('aria-pressed',chosen)
+ }
+}
+function openMeal(x=null){
+ editing=x
+ $('form').reset()
+ $('dialog strong').textContent=x?'Edit meal':'Log a treat'
+ $('#delete').hidden=!x
+ $('#date').max=today()
+ $('#date').value=x?x.date:selected===month()?today():selected+'-01'
+ $('#meal').value=x?x.meal:''
+ $('#cost').value=x&&x.cost?x.cost:''
+ highlight()
+ modal.showModal()
+ modal.scrollTop=0
+}
+$('#delete').onclick=()=>{
+ const removed=editing
+ modal.close()
+ data.logs=data.logs.filter(v=>v!==removed);save()
+ const undo=button('Undo removal',()=>{data.logs.push(removed);save()},main)
+ undo.scrollIntoView({block:'nearest'})
+}
 function render(){
+ $('#share').hidden=page!==0
+ $('#notice').textContent=''
+
  document.querySelectorAll('nav button').forEach((b,i)=>{
  b.className=i===page?'active':''
  b.onclick=()=>{page=i;render();window.scrollTo(0,0)}
@@ -66,7 +130,8 @@ function render(){
  const list=logs(selected),n=list.length,max=limit(selected)
  if(page===0){
  main.innerHTML=`<section class="hero">
- <div style="letter-spacing:1.5px;font-size:13px">${nameOf(selected).toUpperCase()}</div>
+ <div class="switch row"><button aria-label="Previous month" id="earlier">‹</button><b>${nameOf(selected)}</b><button aria-label="Next month" id="later">›</button></div>
+ <div class="row"><div><div class="big">${Math.max(0,max-n)}</div>${max-n===1?'treat':'treats'} left</div>
  <svg viewBox="0 0 180 155" fill="none">
  <circle cx="98" cy="80" r="70" fill="#245343"/>
  <path d="M97 43Q61 17 40 57C17 103 67 145 91 134C117 145 150 113 146 88Q129 86 131 71Q105 68 119 43Z" fill="#c7f68c"/>
@@ -74,24 +139,27 @@ function render(){
  <path d="M65 85L82 101L112 69" stroke="#103d31" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
  <path d="M25 10L29 24L43 28L29 32L25 46L21 32L7 28L21 24Z" fill="#fff"/>
  </svg>
- <div class="big">${Math.max(0,max-n)}</div>treats left
+ </div>
  <div class="track">${Array.from({length:max},(_,i)=>'<i class="'+(i<n?'used':'')+'"></i>').join('')}</div>
  <span style="font-size:14px">${n} of ${max} used${n>max?' · '+(n-max)+' over':''}</span>
  <button class="action" id="add">＋ Log a treat</button></section>
  <div class="row"><h2>Meal journal</h2><small>₹${list.reduce((s,x)=>s+x.cost,0).toLocaleString('en-IN')} logged</small></div>`
- if(!n)main.innerHTML+=`<div class="tile"><b>A fresh page</b><p class="hint">Log your first treat when you're ready. Unused treats expire at the end of each month.</p></div>`
- $('#add').onclick=()=>{
- $('form').reset();$('#date').max=today()
- $('#date').value=selected===month()?today():selected+'-01'
- modal.showModal()}
+ if(!n)main.innerHTML+='<div class="tile"><b>No treats logged yet</b><p class="hint">Choose a favourite to start. Add a drink or another dish to the same meal.</p><div id="quick"></div></div>'
+ $('#earlier').disabled=selected==='2000-01'
+ $('#later').disabled=selected===month()
+ $('#earlier').onclick=()=>shiftMonth(-1)
+ $('#later').onclick=()=>shiftMonth(1)
+ $('#add').onclick=()=>openMeal()
+ if(!n)for(const food of ['Porotta','Shawarma','Biriyani']){
+  const b=button(food,()=>{openMeal();$('#meal').value=food;highlight()},$('#quick'))
+  b.style.cssText='background:var(--paper);font-size:14px;padding:9px;margin:2px'
+ }
  list.forEach(x=>{
  const row=document.createElement('div');row.className='tile row'
  const p=document.createElement('p');p.style.margin=0;p.textContent=x.meal
  const small=document.createElement('small');small.textContent=x.date+'  ·  ₹'+x.cost
  p.append(document.createElement('br'),small);row.append(p)
- button('Remove',()=>{data.logs=data.logs.filter(v=>v!==x);save()
- const undo=button('Undo removal',()=>{data.logs.push(x);save()},main)
- undo.scrollIntoView({block:'nearest'})},row)
+ button('Edit',()=>openMeal(x),row)
  main.append(row)
  })
  if(selected!==month())button('Back to this month',()=>{selected=month();year=+selected.slice(0,4);render()},main)
@@ -103,7 +171,7 @@ function render(){
  $('#prev').onclick=()=>{year--;render()};$('#next').onclick=()=>{year++;render()}
  for(let m=1;m<=12;m++){
  let k=key(year,m),count=logs(k).length
- const b=button('',()=>{selected=k;page=0;render()},$('.grid'))
+ const b=button('',()=>{showMonth(k)},$('.grid'))
  b.innerHTML=nameOf(k).slice(0,3)+'<h2>'+count+' / '+limit(k)+'</h2>'
  b.disabled=k>month()
  if(k===month())b.className='active'
@@ -125,13 +193,22 @@ function render(){
  }
 }
 for(const food of ['Porotta','Shawarma','Alfaham','Shawai','Biriyani','Mandi','Soft drink'])
- button(food,()=>{$('#meal').value=food},$('#chips'))
+ button(food,()=>{
+  const values=$('#meal').value.split(',').map(f=>f.trim()).filter(Boolean)
+  $('#meal').value=(values.includes(food)?values.filter(f=>f!==food):[...values,food]).join(', ')
+  highlight()
+ },$('#chips'))
+$('#meal').oninput=highlight
 $('form').onsubmit=e=>{
  e.preventDefault()
  const meal=$('#meal').value.trim(),date=$('#date').value
  if(!meal||date>today())return
- data.logs.push({meal,date,cost:+$('#cost').value})
+ const entry={meal,date,cost:+$('#cost').value}
+ if(editing)Object.assign(editing,entry)
+ else data.logs.push(entry)
  selected=date.slice(0,7);year=+selected.slice(0,4);modal.close();save()
+ window.scrollTo(0,0)
+ notify(editing?'Meal updated':'Meal saved')
 }
 $('#date').min='2000-01-01'
 $('#share').onclick=()=>Phone.share('Bitewise · '+nameOf(selected)+'\n'+logs(selected).length+' treats logged. Monthly goal: '+limit(selected)+' or fewer.')
