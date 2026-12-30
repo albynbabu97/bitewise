@@ -60,4 +60,4 @@ jobs:
           done
       - env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "Native Kotlin and Jetpack Compose migration. Install over your existing copy to keep your journal. Do not uninstall first."
+        run: gh release create "v1.0.$GITHUB_RUN_NUMBER" Bitewise.apk Bitewise.apk.sha256 --target "$GITHUB_SHA" --notes "Light, Dark and System in Settings. Light is the default. Content now scrolls behind the curved navigation bar without the extra strip."

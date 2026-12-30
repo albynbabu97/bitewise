@@ -32,6 +32,21 @@ class JournalTest {
             assertEquals(1350,card.height)
         }
     }
+    @Test fun appearance(){
+        assertEquals(Appearance.LIGHT,Journal.decode(sample).appearance)
+        assertFalse(Appearance.LIGHT.dark(true))
+        assertTrue(Appearance.DARK.dark(false))
+        assertTrue(Appearance.SYSTEM.dark(true))
+        assertFalse(Appearance.SYSTEM.dark(false))
+        compose.setContent{
+            var theme by remember{mutableStateOf(Appearance.LIGHT)}
+            ThemePicker(theme){theme=it}
+        }
+        Appearance.entries.forEach{
+            compose.onNodeWithText(it.title).performClick().assertIsSelected()
+            assertEquals(it,Journal.decode(Journal(appearance=it).encode()).appearance)
+        }
+    }
     @Test fun navigation(){
         compose.setContent{
             var page by remember{mutableIntStateOf(0)}

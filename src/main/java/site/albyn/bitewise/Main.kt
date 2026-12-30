@@ -60,7 +60,13 @@ class Main:PhoneActivity(){
                     }
                 }catch(e:Exception){failure=true}
             }
-            val dark=isSystemInDarkTheme()
+            val dark=(journal?.appearance?:Appearance.LIGHT).dark(isSystemInDarkTheme())
+            SideEffect {
+                val bars=androidx.core.view.WindowCompat.getInsetsController(window,window.decorView)
+                bars.isAppearanceLightStatusBars=!dark
+                bars.isAppearanceLightNavigationBars=false
+                if(android.os.Build.VERSION.SDK_INT>=29)window.isNavigationBarContrastEnforced=false
+            }
             val colors=if(dark)darkColorScheme(background=Color(0xff0c1c18),surface=Color(0xff20352e),
                 onSurface=Color(0xffeff9e9),onSurfaceVariant=Color(0xffadc3b5),primary=lime)
                 else lightColorScheme(background=Color(0xfff6f6ee),surface=Color.White,onSurface=pine,
@@ -150,6 +156,7 @@ class Main:PhoneActivity(){
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable fun Home(j:Journal,phone:Main,save:(Journal)->Unit){
     var today by remember{mutableStateOf(LocalDate.now())}
     val now=YearMonth.from(today)
@@ -177,10 +184,16 @@ class Main:PhoneActivity(){
             delay(15000)
         }
     }
+    val bottomInset=WindowInsets.navigationBars.getBottom(androidx.compose.ui.platform.LocalDensity.current)
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0x3875d4bb),Color(0x40ffbc6c),Color.Transparent,paper)))
-        .safeDrawingPadding(),contentAlignment=Alignment.TopCenter){
-        Column(Modifier.widthIn(max=560.dp).fillMaxSize()){
-            Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal=18.dp,vertical=16.dp),
+        .drawWithContent {
+            drawContent()
+            val bottom=bottomInset.toFloat()
+            if(bottom>0) drawRect(Color(0xff0c352e),Offset(0f,size.height-bottom),Size(size.width,bottom))
+        }.safeDrawingPadding(),contentAlignment=Alignment.TopCenter){
+        Box(Modifier.widthIn(max=560.dp).fillMaxSize()){
+            CompositionLocalProvider(LocalOverscrollConfiguration provides null){
+            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start=18.dp,end=18.dp,top=16.dp,bottom=102.dp),
                 verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Header(page,today){sharing=true}
                 when(page){
@@ -231,7 +244,12 @@ class Main:PhoneActivity(){
                     else->SettingsPage(j,year,phone,save)
                 }
             }
-            Dock(page,j.still,::go)
+            }
+            // Let content scroll behind the curve instead of clipping at the top of a rectangular footer.
+            Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .background(Brush.verticalGradient(0f to paper.copy(alpha=0f), .26f to paper, 1f to paper))){
+                Dock(page,j.still,::go)
+            }
         }
         if(party)Confetti{party=false}
     }

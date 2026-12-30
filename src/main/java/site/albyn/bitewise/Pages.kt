@@ -168,6 +168,20 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
         Switch(on,change)
     }
 }
+@Composable fun ThemePicker(selectedTheme:Appearance,choose:(Appearance)->Unit){
+    Bold("Appearance")
+    Row(Modifier.fillMaxWidth().background(paper,RoundedCornerShape(18.dp)).padding(4.dp)){
+        Appearance.entries.forEach{theme->
+            val active=theme==selectedTheme
+            Box(Modifier.weight(1f).heightIn(min=48.dp).clip(RoundedCornerShape(15.dp))
+                .background(if(active)lime else Color.Transparent)
+                .semantics{selected=active}
+                .clickable(role=Role.RadioButton){choose(theme)},contentAlignment=Alignment.Center){
+                Text(theme.title,color=if(active)pine else ink,fontSize=14.sp,fontWeight=FontWeight.SemiBold)
+            }
+        }
+    }
+}
 @Composable fun SettingsPage(j:Journal,y:Int,phone:Main,save:(Journal)->Unit){
     val limit=j.limit(y)
     Tile(pine){
@@ -187,6 +201,8 @@ fun money(n:Double)=NumberFormat.getNumberInstance(Locale("en","IN")).format(n)
     }
     Heading("Make it yours")
     Tile{
+        ThemePicker(j.appearance){save(j.copy(appearance=it))}
+        HorizontalDivider()
         Preference("✧","Playful effects","Floating mascot and confetti",!j.still){save(j.copy(still=!it))}
         HorizontalDivider()
         Preference("₹","Show spending","Display costs in your journal",!j.hideCost){save(j.copy(hideCost=!it))}

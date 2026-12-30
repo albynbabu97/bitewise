@@ -15,12 +15,18 @@ val foods = listOf("Porotta","Shawarma","Alfaham","Shawai","Biriyani","Mandi","S
 val badges = listOf(1 to "🌱 First step",3 to "🌿 Taking root",7 to "🌻 In bloom",
     14 to "🐝 Busy bee",30 to "🍎 First harvest",60 to "🌳 Deep roots",100 to "🏆 Century",365 to "👑 Orchard keeper")
 
+enum class Appearance(val title:String){
+    LIGHT("Light"), DARK("Dark"), SYSTEM("System");
+    fun dark(systemDark:Boolean)=this==DARK || (this==SYSTEM && systemDark)
+}
+
 data class Meal(val meal:String, val date:LocalDate, val cost:Double=0.0)
 data class Journal(
     val logs:List<Meal> = emptyList(),
     val limits:Map<Int,Int> = emptyMap(),
     val checks:Set<LocalDate> = emptySet(),
-    val still:Boolean=false, val hideCost:Boolean=false
+    val still:Boolean=false, val hideCost:Boolean=false,
+    val appearance:Appearance=Appearance.LIGHT
 ){
     val days get()=checks.size
     val level get()=days/5+1
@@ -32,6 +38,7 @@ data class Journal(
         put("checkins",JSONObject().also{a->checks.forEach{a.put(it.toString(),true)}})
         put("still",still)
         put("hideCost",hideCost)
+        put("appearance",appearance.name)
     }.toString()
     companion object {
         fun decode(raw:String):Journal{
@@ -43,7 +50,8 @@ data class Journal(
                 val item=a.getJSONObject(i)
                 Meal(item.getString("meal"),LocalDate.parse(item.getString("date")),item.optDouble("cost",0.0))
             }, limits.keys().asSequence().associate{it.toInt() to limits.getInt(it)},
-                checks.keys().asSequence().map{LocalDate.parse(it)}.toSet(),o.optBoolean("still"),o.optBoolean("hideCost"))
+                checks.keys().asSequence().map{LocalDate.parse(it)}.toSet(),o.optBoolean("still"),o.optBoolean("hideCost"),
+                Appearance.entries.firstOrNull{it.name==o.optString("appearance")}?:Appearance.LIGHT)
         }
     }
 }
