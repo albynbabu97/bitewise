@@ -1,0 +1,139 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>Bitewise</title>
+<style>
+*{box-sizing:border-box}body{--paper:#f6f6ee;--ink:#103d31;--card:white;--muted:#5c7066;margin:auto;max-width:560px;background:var(--paper);color:var(--ink);font:16px system-ui;padding:20px 18px 112px}
+@media(prefers-color-scheme:dark){body{--paper:#0c1c18;--ink:#eff9e9;--card:#20352e;--muted:#adc3b5;color-scheme:dark}}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{font:bold 26px Georgia;letter-spacing:-1px;margin-bottom:23px}
+button,input{font:inherit;color:inherit;background:var(--card);border:0;border-radius:18px;min-height:46px;padding:10px 14px}
+button{font-weight:600;cursor:pointer}button:active{transform:scale(.97)}button:disabled{opacity:.35}
+.hero{background:#103d31;color:white;border-radius:30px;padding:21px;position:relative;overflow:hidden}
+.hero svg{position:absolute;right:-12px;top:50px;width:46%}
+.big{font:80px Georgia;color:#c7f68c;line-height:1.08}
+small,.hint{color:var(--muted);font-size:14px;line-height:1.5}
+.action{width:100%;background:#c7f68c;color:#103d31;margin-top:20px;min-height:54px;position:relative}
+h2{font:normal 26px Georgia;margin:25px 0 14px}
+.tile{padding:16px;background:var(--card);border-radius:22px;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.grid button{font-size:14px;padding:16px 4px}
+nav{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:min(92%,520px);background:var(--card);padding:7px;border-radius:26px;box-shadow:0 5px 26px #112e2520}
+nav button{flex:1;padding:10px 3px;font-size:14px}
+.active{background:#103d31;color:#c7f68c}
+dialog{width:min(94%,470px);border:none;background:var(--paper);color:inherit;border-radius:26px;padding:20px}
+dialog::backdrop{background:#061d18aa}
+input{display:block;width:100%;margin:10px 0 16px}
+#chips button{font-size:14px;margin:3px;padding:9px}
+p{line-height:1.5;overflow-wrap:anywhere}
+.track{display:flex;gap:6px;margin:18px 0 9px}
+.track i{height:7px;flex:1;border-radius:12px;background:#c7f68c}
+.track .used{background:#ffb58a}
+</style>
+<header><span>◒ Bitewise</span><button id="share" style="font:600 14px system-ui">Share progress ↗</button></header>
+<main></main>
+<nav><button>Month</button><button>Year</button><button>Settings</button></nav>
+<dialog><form>
+<div class="row"><strong>Log a treat</strong><button type="button" onclick="modal.close()" aria-label="Close">×</button></div>
+<p class="hint">One occasion counts once, even with a drink.</p>
+<div id="chips"></div>
+<input id="meal" required maxlength="90" placeholder="What did you have?" aria-label="Meal">
+<label>Date<input type="date" required id="date"></label>
+<label>Cost in ₹ (optional)<input type="number" id="cost" min="0" step=".01" max="999999"></label>
+<button class="action">Save meal</button>
+</form></dialog>
+<script>
+const $=s=>document.querySelector(s), main=$('main'),modal=$('dialog')
+const today=()=>new Date().toLocaleDateString('sv-SE')
+const month=()=>today().slice(0,7)
+const key=(y,m)=>y+'-'+String(m).padStart(2,'0')
+const nameOf=k=>new Date(k+'-01T12:00').toLocaleString('en-GB',{month:'long',year:'numeric'})
+let data=JSON.parse(localStorage.bitewise||'{"logs":[],"limits":{}}')
+let selected=month(),page=0,year=+selected.slice(0,4)
+const logs=k=>data.logs.filter(x=>x.date.startsWith(k)).sort((a,b)=>b.date.localeCompare(a.date))
+const limit=k=>data.limits[+k.slice(0,4)]||2
+function save(){localStorage.bitewise=JSON.stringify(data);render()}
+function button(text,fn,parent){
+ const b=document.createElement('button')
+ b.textContent=text;b.type='button';b.onclick=fn;parent.append(b)
+ return b
+}
+function render(){
+ document.querySelectorAll('nav button').forEach((b,i)=>{
+ b.className=i===page?'active':''
+ b.onclick=()=>{page=i;render();window.scrollTo(0,0)}
+ })
+ const list=logs(selected),n=list.length,max=limit(selected)
+ if(page===0){
+ main.innerHTML=`<section class="hero">
+ <div style="letter-spacing:1.5px;font-size:13px">${nameOf(selected).toUpperCase()}</div>
+ <svg viewBox="0 0 180 155" fill="none">
+ <circle cx="98" cy="80" r="70" fill="#245343"/>
+ <path d="M97 43Q61 17 40 57C17 103 67 145 91 134C117 145 150 113 146 88Q129 86 131 71Q105 68 119 43Z" fill="#c7f68c"/>
+ <path d="M93 39Q90 5 130 6Q126 33 93 39" fill="#ffb58a"/>
+ <path d="M65 85L82 101L112 69" stroke="#103d31" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+ <path d="M25 10L29 24L43 28L29 32L25 46L21 32L7 28L21 24Z" fill="#fff"/>
+ </svg>
+ <div class="big">${Math.max(0,max-n)}</div>treats left
+ <div class="track">${Array.from({length:max},(_,i)=>'<i class="'+(i<n?'used':'')+'"></i>').join('')}</div>
+ <span style="font-size:14px">${n} of ${max} used${n>max?' · '+(n-max)+' over':''}</span>
+ <button class="action" id="add">＋ Log a treat</button></section>
+ <div class="row"><h2>Meal journal</h2><small>₹${list.reduce((s,x)=>s+x.cost,0).toLocaleString('en-IN')} logged</small></div>`
+ if(!n)main.innerHTML+=`<div class="tile"><b>A fresh page</b><p class="hint">Log your first treat when you're ready. Unused treats expire at the end of each month.</p></div>`
+ $('#add').onclick=()=>{
+ $('form').reset();$('#date').max=today()
+ $('#date').value=selected===month()?today():selected+'-01'
+ modal.showModal()}
+ list.forEach(x=>{
+ const row=document.createElement('div');row.className='tile row'
+ const p=document.createElement('p');p.style.margin=0;p.textContent=x.meal
+ const small=document.createElement('small');small.textContent=x.date+'  ·  ₹'+x.cost
+ p.append(document.createElement('br'),small);row.append(p)
+ button('Remove',()=>{data.logs=data.logs.filter(v=>v!==x);save()
+ const undo=button('Undo removal',()=>{data.logs.push(x);save()},main)
+ undo.scrollIntoView({block:'nearest'})},row)
+ main.append(row)
+ })
+ if(selected!==month())button('Back to this month',()=>{selected=month();year=+selected.slice(0,4);render()},main)
+ }else if(page===1){
+ main.innerHTML=`<div class="row"><button id="prev">‹</button><h2>${year}</h2><button id="next">›</button></div>
+ <p>${logs(String(year)).length} treats logged · ${limit(String(year))} per month</p><div class="grid"></div>
+ <p class="hint">Choose a month to see its journal. Orange marks months over your limit.</p>`
+ $('#prev').disabled=year<=2000;$('#next').disabled=year>=new Date().getFullYear()
+ $('#prev').onclick=()=>{year--;render()};$('#next').onclick=()=>{year++;render()}
+ for(let m=1;m<=12;m++){
+ let k=key(year,m),count=logs(k).length
+ const b=button('',()=>{selected=k;page=0;render()},$('.grid'))
+ b.innerHTML=nameOf(k).slice(0,3)+'<h2>'+count+' / '+limit(k)+'</h2>'
+ b.disabled=k>month()
+ if(k===month())b.className='active'
+ if(count>limit(k))b.style.cssText='background:#ffb58a;color:#103d31'
+ }
+ }else{
+ main.innerHTML=`<h2>Your pact</h2><div class="tile">Monthly limit · ${year}
+ <div class="row"><button id="minus">−</button><b>${limit(String(year))} treats</b><button id="plus">＋</button></div>
+ <small>Applies to all months in this year.</small></div>
+ <h2>About Bitewise</h2><div class="tile"><p>Version ${window.Phone?Phone.version():'preview'}</p>
+ <button class="action" id="update">Check for updates</button></div>
+ <p class="hint">Your journal stays on this phone. Share progress sends only a monthly count through an app you choose. Uninstalling clears your data.</p>`
+ for(const [id,d] of [['#minus',-1],['#plus',1]]){
+ let next=limit(String(year))+d
+ $(id).disabled=next<1||next>12
+ $(id).onclick=()=>{data.limits[year]=next;save()}
+ }
+ $('#update').onclick=()=>Phone.check()
+ }
+}
+for(const food of ['Porotta','Shawarma','Alfaham','Shawai','Biriyani','Mandi','Soft drink'])
+ button(food,()=>{$('#meal').value=food},$('#chips'))
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ const meal=$('#meal').value.trim(),date=$('#date').value
+ if(!meal||date>today())return
+ data.logs.push({meal,date,cost:+$('#cost').value})
+ selected=date.slice(0,7);year=+selected.slice(0,4);modal.close();save()
+}
+$('#date').min='2000-01-01'
+$('#share').onclick=()=>Phone.share('Bitewise · '+nameOf(selected)+'\n'+logs(selected).length+' treats logged. Monthly goal: '+limit(selected)+' or fewer.')
+render()
+</script></html>

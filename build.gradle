@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' version '8.7.3' }
+android {
+    namespace 'site.albyn.bitewise'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'site.albyn.bitewise'
+        minSdk 26
+        targetSdk 35
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName "1.0.$versionCode"
+    }
+    buildFeatures { buildConfig true }
+}

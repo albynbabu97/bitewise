@@ -20,6 +20,11 @@ jobs:
         with:
           gradle-version: '8.9'
       - run: gradle assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-build
+          path: build/outputs/apk/release/*unsigned.apk
+          if-no-files-found: error
       - name: Sign APK
         env:
           KEY: ${{ secrets.BITEWISE_KEYSTORE }}
